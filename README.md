@@ -4,7 +4,7 @@ My personal site. I'm a software engineer working mostly in Unity and C#, on rea
 interaction, voice, and embodied characters. The site holds write-ups of things I've built, my
 work history, and a page for freelance work.
 
-**Live:** [my-website-three-ashen-97.vercel.app](https://my-website-three-ashen-97.vercel.app)
+**Live:** [rishavnathpati.vercel.app](https://rishavnathpati.vercel.app)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/hero-dark.webp">
