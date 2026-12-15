@@ -18,6 +18,8 @@ const nextConfig = {
         destination: '/blog',
         permanent: true,
       },
+      // AutoGroup Tabs was renamed Tabsift.
+      { source: '/projects/autogroup-tabs', destination: '/projects/tabsift', permanent: true },
       // The old site linked to a CV file that is no longer kept here.
       { source: '/cv.pdf', destination: '/about', permanent: true },
     ];

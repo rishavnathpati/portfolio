@@ -22,10 +22,11 @@ export const experience: ExperienceItem[] = [
     location: 'San Jose, California',
     period: 'July 2022 – Present',
     description: [
-      "Built and maintained much of Convai's Unity SDK for talking game characters: real-time voice over WebRTC, interruption and turn-taking, group conversations, and transcripts.",
+      "On a small team, built and maintained much of Convai's Unity SDK for talking game characters: real-time voice over WebRTC, interruption and turn-taking, lip sync timing, group conversations, and transcripts.",
       'Designed prompt and memory workflows to keep character behavior consistent across sessions.',
       'Integrated gRPC services and instrumented them for latency, errors, and reliability.',
-      'Built editor tooling and debugging UIs so designers and QA can iterate on their own.',
+      'Cut false interruptions caused by speaker echo, and made push-to-talk on native platforms send the last captured audio before it releases (SDK 4.6.1).',
+      'Built editor tooling and debugging UIs, including the Unity port of the Scene Auto Tagger (SDK 4.6.1), Convai Home (5.0), and the move of the SDK\'s agent tools to Unity CLI MCP.',
       'Profiled and optimized runtime performance for Quest-class hardware.',
       'Reviewed code and mentored junior developers on Unity patterns and system design.',
     ],

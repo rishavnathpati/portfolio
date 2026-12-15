@@ -1,0 +1,63 @@
+---
+title: "Momentum Radar"
+summary: "A backtesting lab for Indian stocks, built to find out whether ₹1 lakh and 20 minutes a day could beat an index fund. The one rule that reached the last test gained 35.45% in simulation and still lost to its benchmark."
+year: 2026
+group: "Apps and tools"
+kind: "Research lab"
+status: "Research closed, paper only"
+stack: ["Python", "pandas", "DuckDB", "SQLite", "React"]
+featured: true
+image: "/images/momentum-radar/cover.jpg"
+imageAlt: "A hand draws back from a filing drawer held shut by a blue padlock, next to a stack of paper ledgers."
+---
+
+The last rule standing in my backtesting lab turned ₹1,00,000 of simulated money into ₹1,35,453.55 between March 2022 and December 2023, a gain of 35.45%. Over the same 433 trading sessions, a simulated portfolio that put equal amounts into every eligible stock gained 49.54%. The rule failed a condition fixed before it ran, and the years of data held back for a final check were never opened.
+
+Momentum Radar was my attempt to answer a question for myself: could a beginner in India with ₹1 lakh and 10 to 20 minutes a trading day do better than an index fund, at comparable risk, after costs? It's a local Python research system for stocks on the National Stock Exchange (NSE). It has a daily price history rebuilt from the exchange's own files back to 2005, a simulator that trades whole shares with modelled fees, taxes and slippage, a SQLite register that keeps every experiment including the failures, and a React dashboard for following the work. I set the question and the limits. I built it with AI coding agents, which wrote and reviewed the code and ran the experiments between late November and mid-December 2026. No real money was traded. Every rupee on this page is simulated.
+
+## The last years are locked in code
+
+The easy way to fool yourself with a backtest is to try a rule on all of history, adjust it, and try again. After ten versions the rule fits the past and nothing else. So time was split before any rule ran. Rules were designed on 2011 to 2017, replayed with frozen settings on 2018 to 2021, and validated on 2022 to 2023. Everything from 1 January 2024 is sealed for one independent check at the very end.
+
+The seal had to hold even when a result looked exciting, so it lives in the data layer. The loaders that strategy research goes through clamp their end date to 31 December 2023, and evaluating a strategy past that date raises an error unless the lock is lifted on purpose. Checks on the quality of the data itself are exempt. Each stage also has pass conditions written down before it runs, and the program stops at the first one that fails without computing the next.
+
+The same care applied to which stocks a rule could pick. Starting from today's liquid stocks quietly removes every company that later collapsed, merged or stopped trading, and a backtest over the survivors looks better than anything an investor could have done at the time. This is survivorship bias. The lab rebuilds its stock list every month from what the exchange published then: the 500 shares with the highest median traded value over the previous 126 sessions, with at least 60 sessions of actual trading and a closing price of at least ₹10, effective from the next session. Adjusted prices cover 99.955% of member-days. Of the 54 stocks that stopped trading while they were on the list between 2011 and 2023, though, 27 have no known outcome, so the bias is smaller and some of it is still there.
+
+## One rule in twelve reached validation
+
+Twelve rules reached the 2018 to 2021 replay. Most were versions of momentum, which buys the stocks that rose most over roughly the past year, in some versions leaving out the latest months, or a near-high rule that holds the 15 stocks closest to their 52-week high, each with or without a filter. One went through: the near-high rule, rebalanced monthly, skipping any purchase or partial sale worth less than ₹3,000. A full exit was always allowed.
+
+That minimum came from my time limit. In the development years the plain near-high rule averaged 11.56 orders at each monthly reshuffle, too many to type in by hand in 20 minutes. With the minimum it averaged 5.44.
+
+The pass was narrow. The replay required a Sharpe ratio of at least 0.5. The Sharpe ratio is the average daily return above Treasury bills divided by how much that return swings from day to day, scaled to a year, so higher means more return for each unit of bumpiness. The rule had 0.564. It lost 15.09% in 2018 and needed each of the other three years to qualify. When the replay skipped one scheduled rebalance in five, its Sharpe dropped below 0.5 in three of the five possible schedules, and the reviewer judged the pass to be within the noise of the test. It had also finished behind both broad index funds over those four years. A recommendation required beating them in both periods, so before validation began, the best this rule could become was a paper challenger.
+
+## In simulation it beat the index and lost to holding everything
+
+Validation had four conditions on the scored dates, and all four had to pass. "Stressed costs" means 1.5 times the modelled spread, slippage and market impact.
+
+| Condition, 2 March 2022 to 1 December 2023 | Required | Simulated result |
+|---|---|---|
+| Average simulated profit per trade at stressed costs | Above ₹0 | ₹516.56, passed |
+| Sharpe ratio at normal costs | At least 0.4 | 0.838, passed |
+| Return above the Nifty 500 price index | Above 0 points | +8.84 (35.45% against 26.61%), passed |
+| Return above the equal-weight portfolio | Above 0 points | −14.09 (35.45% against 49.54%), failed |
+
+The last row is the one that tests stock picking. The equal-weight portfolio holds equal amounts of every stock on the same monthly list, traded through the same simulator, with no choice at all. The whole list beat the index by more than the rule did. Over those two years, picking 15 names near their highs from that list did worse than taking all of them.
+
+Once that condition failed, the program stopped. It never computed the next one, a significance check that corrects for how many rules had been tried, and the sealed years stayed sealed. Even a pass there would only have made the rule eligible for the sealed check.
+
+## The benchmark needed the same audit
+
+The lab also compared the rule with three modelled index funds, Nifty 50, Nifty 500 and Nifty200 Momentum 30, with dividends reinvested, today's fees and several personal tax cases. Those margins were thin, so a small error in the comparison could flip a verdict, and one did.
+
+The simulated account was never paid dividends directly. A cash dividend reached it only through the price adjustment, in two cases. When the dividends on one ex-date added up to at least 5% of the stock's previous close, all of it was credited to the holding. When part of a smaller dividend was announced as special, that part was. The fund comparison then added the index's full estimated dividend yield to the rule on top, which counted those credits twice. In the validation account they came to ₹1,153.50.
+
+Against the momentum fund, with the double count, the rule had been ahead by ₹4,330.77 before tax, ahead by ₹660.82 in one deciding after-tax case and behind in the other. Counting each dividend once, it was still ahead by ₹3,160.27 before tax and behind in both deciding after-tax cases, by ₹4,819.48 and ₹514.02. The correction kept the original tax charges. Recomputing them could give back about ₹240 at most, less than the smaller gap. The verdict went from inconclusive to does not beat passive. The original verdict stays in the record with a dated correction beside it, so both can be read. The same correction moved every 2018 to 2021 fund comparison against the rule and took its replay Sharpe from 0.564 to an estimated 0.533 to 0.541, still above the bar with about half the margin.
+
+Against the two broad funds the answers split. The rule finished ahead of the Nifty 50 fund in every deciding case, and ahead of the Nifty 500 fund in one deciding tax case and behind in the other, which leaves the broad-fund comparison inconclusive.
+
+## The sealed years are still sealed
+
+No rule qualified to replace an index fund. After the research closed I still wanted something small I could read in the evening, so the lab got a separate paper ideas book with a new rule that has no backtest behind it. It records each idea before the next open and marks it against the exchange's next files. It reads recent prices to form each idea, and no rule is scored on the sealed years. In its first week it issued six ideas, bought five on paper and closed one at its stop for a paper loss of ₹949.09. One week and one closed idea say nothing about whether that rule works.
+
+The dividend credit for the funds is the index's yield, used as a stand-in. The rule's own ordinary dividends were never measured, and it held some high-yield stocks, so its true figure could be higher. The years from 2024 on are still sealed, so I don't know how the finalist would have done on them.

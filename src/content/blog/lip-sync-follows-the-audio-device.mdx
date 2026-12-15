@@ -1,0 +1,39 @@
+---
+title: "Letting the audio device keep time for lip sync"
+date: "2026-12-14"
+excerpt: "How I stopped a talking character's mouth from running ahead of its voice in Convai's Unity SDK by reading where the audio device actually is, and deleted the drift correction I had built first."
+image: "/images/lip-sync-follows-the-audio-device/cover.jpg"
+imageAlt: "A record turns under a tonearm whose needle rests in a blue groove, and a string from the arm pulls open the jaw of a wooden puppet head."
+---
+
+In a trace I captured in July, the Unity Editor froze for 1.6 seconds while a character was in the middle of a sentence. When it came back, the clock that drove the character's face was 1.4 seconds ahead of the voice. Left alone, the next frame would have sampled the animation at that point and thrown away every frame in between, so the mouth would skip more than a second of speech and then mime words the player hadn't heard yet.
+
+Convai's Unity SDK gives game characters a spoken conversation. The character's voice reaches Unity as a WebRTC audio track. Its facial animation arrives separately on a data channel, as numbered chunks of frames at a declared frame rate, 60 per second in these traces, often well before the audio they belong to. Lip sync has one job: put the right frame on the face at the moment the matching sound leaves the speaker. I've worked on the SDK since 2022. The clock changes in this post are mine: the July fix for that hitch, the switch to sampling rendered audio later that month, and the November removal of the clock that was left.
+
+## The face ran on its own clock
+
+In early July the face had its own clock. It started when the reply's audio started, read both Unity's audio DSP time and the real-time clock, and used whichever had advanced further, so the face kept moving even on platforms where DSP time stalls when the app loses focus.
+
+I expected that clock to wander away from the voice over a long reply, so the SDK also tracked how much of the reply's audio Unity's audio callback had rendered from LiveKit's playback buffer. A correction loop pulled the face clock toward that position on every frame. It ignored errors under 20 ms, closed 15% of a larger error per frame but never more than 8 ms, jumped straight to the audio position past 250 ms, and paused the face clock when the audio position stopped moving for 80 ms.
+
+The hitch came out of that design. Real time kept counting through the freeze while the audio position didn't, and taking the larger of the two clocks meant the face clock counted it too. I added a clamp that snapped the face clock back to the audio position before the animation was sampled, and in the trace the 1.4-second excursion recovered in a single tick.
+
+## Nothing was drifting
+
+The same traces measured something I'd assumed instead. For every reply I captured, the number of animation frames delivered divided by the length of the reply's audio came out at 60.0000. The frames and the audio run at exactly the same rate, so over a long reply there is no slow drift between them to correct.
+
+That changed what the correction loop was for. The face clock could only fall out of step with the audio by counting time the audio didn't play, during a hitch, lost focus or a buffer underrun. Every correction path existed to repair an error the face clock had made itself, and the gentle ones were slow. As an illustration from the loop's constants: say Unity stops ticking and the audio pauses for 200 ms, then the game resumes at a steady 60 fps with the audio advancing normally. The face clock comes back 200 ms ahead, under the snap threshold, and the loop takes back at most 8 ms per frame. The mouth leads the voice for about 0.4 seconds, and the remaining error ends somewhere inside the 20 ms deadband.
+
+## The face reads the rendered audio position
+
+So in mid-July I stopped running indexed playback on a face clock at all. On native platforms the reply's position became the number of source samples Unity has rendered since the reply became audible, divided by the sample rate, and a frame belongs on the face when that position reaches its frame index divided by the reply's declared frame rate. Silent samples still advance the position, so a pause in the middle of a sentence needs no special case. A real underrun freezes it, and the face holds with the voice. A few days later I did the same for WebGL, where the position comes from the page's audio element and its `currentTime`.
+
+A hitch stops being a problem to solve. The main thread is away, nothing draws, and on the first tick after it returns the face reads where the audio is. That is what shipped in 4.6.1 in September: indexed replies sampled rendered audio on native platforms and media time in the browser. The DSP and real-time clock, with its correction loop, stayed only for older paths and for the moments before a sample clock had bound.
+
+In November I removed what was left, and 5.0.0 shipped that way. One commit deleted the DSP-time clock, the real-time clock, the code that chose between them, and the drift correction: 27 files, 188 lines added and 1,172 removed. Before a sample clock binds, the position is now plain wall time since the audio started, with no correction on top. The Drift Monitor window, which used to chart drift and corrections, shows the audio position and which clock is driving it. A fixed A/V Sync Offset setting shifts the result for device and render latency, which is the gap between a rendered sample and the sound leaving the speaker.
+
+WebGL doesn't get the same guarantee. Media time is the browser's account of playback rather than a count of rendered samples, and the shipped documentation says timing can drift in WebGL builds and should be checked on each target browser.
+
+## The mouth starts on the first loud sample
+
+The animation frames are numbered from the first sample of the reply's audio, but Unity can't see where that is. It anchors frame 0 to the first sample it detects as sound. When a reply's audio begins with silence, the mouth starts late by the length of that silence and stays that late for the rest of the reply.

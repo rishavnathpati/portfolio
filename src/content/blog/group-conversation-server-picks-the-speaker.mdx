@@ -1,0 +1,33 @@
+---
+title: "When the server picks who speaks next"
+date: "2026-12-14"
+excerpt: "How Convai's Unity SDK keeps a group of talking characters quiet the moment the player presses push-to-talk, and repairs transcript lines that lost words over a lossy data channel."
+image: "/images/group-conversation-server-picks-the-speaker/cover.jpg"
+imageAlt: "A finger presses one key on a keyboard, and behind it stand three microphones, two covered and the third uncovered and drawn in blue."
+---
+
+When I first pressed the talk key in a group room, push-to-talk did what it always did: it silenced the conversation target. The other characters kept speaking over me, and audio that was already queued for the cut-off line could still arrive after the press.
+
+Group conversation in Convai's Unity SDK is an opt-in preview that shipped in 5.0.0 in November 2026. Two to four characters talk among themselves while one player overhears them and joins with push-to-talk. It runs on Windows desktop and needs group access enabled on the account. The service decides which character speaks next. I built the core of the Unity side: the session that follows a press, the muting, and the transcript repair. Most of that code was written by AI coding agents that I directed.
+
+## Pressing talk has to silence everyone
+
+Ordinary push-to-talk targets one character. It fades that character's voice, may send an interrupt, and leaves everyone else alone. In a group the service owns the floor, so a press that only stops the current target leaves the rest of the room free to keep talking over the player.
+
+The rule I settled on is strict. On press the SDK fades every character's audio within 100 ms and clears queued frames. It also stops lip sync for the line that was cut. Running actions keep going. Speech, emotions and leftover audio from the interrupted line are suppressed. Each character stays muted until a line that began after the press starts for that character, so a late packet from the line that was playing when I pressed can't unmute anyone.
+
+Voice barge-in is off in a group room. Calling `InterruptBot` completes at once as `Refused` with reason `unsupported_in_group_conversation`, and the SDK logs that warning once. An interrupt that reaches only the conversation target would leave the other speakers free, so push-to-talk is the only interrupt a group room accepts.
+
+## A character is heard again on its next line
+
+Releasing the key doesn't turn anyone back on. A character plays again when its own next line starts, and everyone else stays silent until theirs does.
+
+That has a failure mode of its own. If the press never reaches the service, or the answer is lost, or a character simply has no line coming, the mute would last forever. So anyone still muted four seconds after the release is let back in. Whatever was dropped while muted isn't replayed. The characters go quiet for the player, and that slice of audio is gone.
+
+## Transcript lines that lost words in the middle
+
+A character's text arrives as small pieces on a WebRTC data channel. When a burst of those messages is lost, the voice still plays from the audio track while the transcript is missing chunks. An early repair used the full text that arrives when a line ends to fix a missing start or a missing end. It did nothing for a hole in the middle. In the case I test with, the line is "I think it's the motor. Ryan, did you hear the pressure alarm?" and the text that arrives is "I think it's Ryan, did you hear alarm?", which stayed wrong even after the full line was known.
+
+I widened the repair. When a completed line ends, the SDK compares the reply it has with the line's full text, ignoring formatting and anything in square brackets. Only letters and digits count. If every letter and digit of the reply appears in the full text in order, with more material before, between or after those matches, the transcript entry takes the full text. A line that was cut short and ends in an ellipsis is left alone.
+
+The repair needs the completed line, so an entry that lost words stays wrong until the character has finished speaking it. It also covers the transcript only. The live caption stream isn't repaired.

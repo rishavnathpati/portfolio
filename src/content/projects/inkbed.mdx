@@ -77,6 +77,14 @@ The spelling rows come from another worry. The checker's parser is forgiving and
 
 <Figure src="/images/inkbed/blocked.jpg" alt="A sheet of A5 paper placed almost entirely off the right edge of the printer plate, hatched where the pen cannot reach. The checks panel says the pen cannot reach any part of the paper inside its blank border and names the settings that fix it, and the note under the download button says the file unlocks once the problems are cleared." caption="With the sheet almost entirely off the plate, the strip still on it falls inside the blank border, so there is nowhere the pen may touch down. The app names the settings to change and the download stays locked." />
 
+## Play moved the clock but not the drawing
+
+Pressing Play advanced the time readout and the Z height while the drawing on the table stayed where it was. Dragging the slider drew the job normally.
+
+Each time update asked the table to redraw on the next animation frame and cancelled any redraw still waiting. Play advances the clock on every frame, so that cancel ran just before the waiting redraw would have painted. When I logged a few seconds of playback, nearly every scheduled redraw had been cancelled before it painted. Scrubbing only updates when the thumb moves, so its redraws had time to run.
+
+The fix is to leave a waiting redraw alone and, if another update arrives while it is queued, paint again on the following frame. A smoke check now fails unless the ink on the table changes while a job plays.
+
 ## Nothing has run on a printer yet
 
 Everything above is the app agreeing with itself: its own checks, its own simulator. No A1 has run one of these files, so the first-run guide asks for a dry run with no pen and a placement test before any real drawing.

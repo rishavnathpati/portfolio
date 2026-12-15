@@ -1,0 +1,59 @@
+---
+title: "Tabsift"
+summary: "A Manifest V3 extension for Brave that keeps tabs sorted by category, closes duplicates, and can ask an LLM to place tabs that no hostname rule matches."
+year: 2026
+group: "Apps and tools"
+kind: "Browser extension"
+status: "Prototype"
+stack: ["JavaScript", "Chrome Extensions Manifest V3", "OpenRouter API"]
+featured: true
+repo: "https://github.com/rishavnathpati/tabsift"
+image: "/images/tabsift/cover.jpg"
+imageAlt: "Three brackets divide twelve browser tabs into groups of four, with the middle tabs and their bracket outlined in blue."
+---
+
+Give the first version of my tab sorter a window with 40 links it doesn't recognize, and it sends 40 requests to a language model at the same moment. If the provider is down, it sends the same 40 again every time a tab opens, closes, or navigates.
+
+Tabsift is a Chromium extension I load unpacked in Brave. I built it with AI coding agents. It keeps each window's unpinned tabs in category order (work, mail, shopping, AI chats, and so on down a list I can edit). Hostname rules are checked first, and a model only sees the tabs the rules can't place. The source is public at [github.com/rishavnathpati/tabsift](https://github.com/rishavnathpati/tabsift).
+
+<Figure src="/images/tabsift/sorting.jpg" alt="Seven browser tabs shown twice: disordered on the left, then grouped into work, mail, shopping, and other on the right." caption="A small window before and after a sort. Rules place the sites I already listed; anything else waits at the end until a model answers, or stays there if I have no provider set." />
+
+## Known tabs move before the model answers
+
+A sort is scheduled about 400 ms after a tab opens, changes URL, finishes loading when no hostname rule matches, closes, or is dragged in from another window, unless I've paused automation from the toolbar. The pass places every tab it can from rules and the cache, moves that order into the strip, parks the rest under "other" for now, and starts classification without waiting for it. When answers arrive, another pass runs. Rules still answer at once. The model is slower, costs tokens, and sometimes doesn't answer.
+
+My first version resolved each tab on its own, for all tabs in parallel: check the rules, check a cache keyed by hostname, and ask the model otherwise. Nothing limited how many requests ran at once, nothing timed out, and a failed request left nothing in the cache, so the next pass asked again. That version also waited on the model before it moved anything, so one slow reply held the whole window.
+
+I loaded three archived versions of the service worker in Node against a fake browser API and a fake provider that answers after 300 ms. The window has 12 GitHub tabs and 40 unfamiliar links, two pages on each of 20 sites. Each row counts requests per pass. The third row is the last worker I measured, from before the rename to Tabsift and the move-first change, so it isn't today's worker.
+
+```text
+                          provider answers   provider returns HTTP 500
+                          pass 1             pass 1   pass 2   pass 3
+First, one per tab        40                 40       40       40
+July, batched by host      2                  4        0        0
+Pre-Tabsift, by link       3                  6        0        0
+```
+
+In the first version every one of those 40 requests was in flight at once. With a provider that never answers, the first pass never finished, and the second added 40 more, leaving 80 open.
+
+## A failed request is not a category
+
+In July I rebuilt the pass in two phases, so a fresh window didn't fire dozens of calls at once and a hung provider couldn't hold a pass open for good. First, rules and the cache placed what they could, and the leftovers were collected with duplicates merged. Then those went to the model 16 per request, at most 4 requests at a time, each cut off after 12 seconds. The reply named a category for each row, and anything missing became "other". The tabs still waited for those answers, or the cut-off, before anything moved.
+
+That worker also put every answered link into the cache, including a failure treated as "other", so the next pass didn't ask again. A real category was kept for up to 30 days. A failure or an "other" was kept for 6 hours, which is why passes 2 and 3 above send nothing while the provider is down. One timeout therefore parked every link in that batch at the end of the strip for 6 hours, unless I cleared the cache from the settings page.
+
+The failure counts in the last two rows are double what a single attempt would send. When a reply couldn't be parsed, the batch was sent once more with stricter instructions. The retry only checked whether parsing produced anything, and a failed request gave the parser nothing, so the stricter retry also fired after a 500 or a timeout. That doubled the requests and stretched a pass against a silent provider to 24 seconds.
+
+Today's worker moves the known tabs before it asks the model, which is the pass described at the top. It also treats a failure differently. A request that fails returns nothing, and nothing is written to the cache, so an outage can no longer file a link under "other" for six hours. The stricter second prompt runs only when the provider sent back something that couldn't be parsed. To keep the first version's flood from coming back, a link that was just asked isn't asked again for 10 minutes. That timer lives in the service worker's memory, so it's lost whenever Brave restarts the worker, and changing the AI settings clears it. A successful "other" still lasts 6 hours and a real category up to 30 days. After a failed request the toolbar icon shows a "!" until one succeeds, unless sorting is paused, and the AI sorting settings page shows the last error, with the model and time.
+
+<Figure src="/images/tabsift/settings-ai.jpg" alt="The AI sorting settings page in light mode: provider cards, model field, Test connection, and cache controls, with Claude Code selected." caption="Settings are split across General, Grouping rules, and AI sorting. Failures surface on this page and as a badge on the toolbar icon." />
+
+## Keying by link means paying for titles
+
+Later I changed the cache key from the hostname to the hostname, path, and title, so two articles on one review site can land in different categories. Only those three go out, with query strings and fragments dropped before anything is sent.
+
+That makes a link whose title changes a new link. A URL change schedules a pass. For a tab no rule matches, finishing load schedules one too, so a title that arrives with completion can be classified then. A title that changes after the page has finished loading doesn't start one. A completed page can still have no title; those go out as "untitled", the answer is cached under that key, and a later pass that sees the real title asks again. In the harness on the archived pre-Tabsift worker, 40 links with empty titles took 3 requests, and 3 more once the titles appeared. The key ignores case, spacing and a leading unread count such as "(12)", which covers one common kind of title change. I haven't measured how often Brave has no title when the load completes.
+
+## What the numbers don't cover
+
+All of the request counts above come from archived workers running in Node 24 on my Mac against fakes, with simulated tab events. I haven't measured a real provider's latency or how well a free model sorts my tabs. A transient outage can leave an unfamiliar page at the end of the strip until a sort that runs after the 10-minute ask window has passed, and an unfamiliar page can move twice: once into "other", then again when its category arrives.

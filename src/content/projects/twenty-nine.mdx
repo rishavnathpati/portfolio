@@ -50,8 +50,14 @@ random moves:     44 flagged, mean gap 0.279 -> 0.259 on fresh samples, 12 now u
 
 Large gaps hold up. Borderline flags are close to a coin toss. The random seed comes from the position, so nothing flickers on screen. What I get instead is an interruption that a second batch of samples wouldn't have made. Confirming each flag with an independent batch before pausing would fix it. I haven't added that.
 
+## A real ace looked invented
+
+Coaching text can come from Gemini when a key is set. Its reply comes back as structured fields beside the prose. It has to cite the engine's numbered facts, a move it lists must be the engine's, and every card it lists has to appear in the hand, the public history or the facts it cited. The prose is bound only by the instructions that tell it to list every card it mentions. A reply that fails those checks is dropped for the built-in text.
+
+The engine writes ranks short, as in "A of hearts". A reply that listed "Ace of Hearts" failed the card check and was dropped, even when the ace was real. The check now maps those long rank names down to the short form before comparing. Generation also runs with low reasoning and a 4,000-token ceiling so hidden reasoning is less likely to cut the JSON short, and if the call to the primary model errors, the request retries once on a backup model. On 27 October 2026 a live connection check passed, and the coach answers from that session came from the backup after the primary returned overload errors. Every screenshot here uses the built-in coaching.
+
 ## Only tried on my laptop so far
 
-It's a single-user prototype that runs on my laptop. I've tried the phone layout only in browser emulation, never on a physical phone or with a screen reader. Coaching text can come from Gemini when a key is set. Its reply has to cite the engine's numbered facts, any move it reports must be the engine's, and a reply that fails those checks is dropped for the built-in text. Gemini has been checked live once, and every screenshot here uses the built-in coaching.
+It's a single-user prototype that runs on my laptop. I've tried the phone layout only in browser emulation, never on a physical phone or with a screen reader.
 
 What I don't know is how much a second look is worth. Confirming flags would cost another 160 samples only when a flag fires, and I can't say yet how many real mistakes it would let through along with the noise.
