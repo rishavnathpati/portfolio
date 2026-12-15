@@ -1,0 +1,46 @@
+---
+title: "AutoBrightness"
+summary: "A Windows tray app that locks webcam exposure, meters room light in twenty-five regions, and sets laptop and external-monitor brightness from what the camera sees."
+year: 2026
+group: "Apps and tools"
+kind: "Windows app"
+status: "Public release"
+stack: ["C#", ".NET 10", "WPF", "WMI", "DDC/CI"]
+repo: "https://github.com/rishavnathpati/Autobrightness"
+image: "/images/autobrightness/cover.jpg"
+imageAlt: "A webcam clipped to the top of a laptop on a desk, with a lamp off to one side and a blue band across the middle of the screen marking the strip being measured."
+---
+
+Point a webcam at a desk and average every pixel, and a white shirt that fills part of the frame raises the reading the same way brighter room lights would. The screen then brightens because someone walked into view.
+
+AutoBrightness is a Windows tray app. One webcam drives the laptop panel through WMI, Windows' management interface, and a compatible external monitor through DDC/CI, the control channel a monitor exposes over its video cable. Each screen keeps its own preferred brightness for the current room lighting. The current release is 2.3.0. I built it with AI coding agents.
+
+<Figure src="/images/autobrightness/automatic.jpg" alt="The AutoBrightness window with separate laptop and external-monitor sliders, fixed exposure listed as on, and a dark-scene status while automatic mode is active." caption="Each display keeps its own slider and room reference. Equal percentages do not mean equal physical brightness." />
+
+## The mean of the frame is the wrong light
+
+The first useful reading from a webcam is the average luma of the frame: each pixel's brightness on a 0–255 scale, then the mean of those values. That mean treats a bright patch the same whether it is a lamp across the room or a face a foot from the lens. A whole-frame meter also moves when the camera itself changes gain or exposure to keep the picture looking even, which can hide the room change I am trying to measure.
+
+So the capture path locks exposure and checks the lock while automatic mode runs. The default is 31.25 ms. On the ACER HD User Facing webcam used for the 2.3.0 check, that is four times the earlier locked setting of 7.8125 ms, two photographic stops more light into the same sensor. Windows stores webcam exposure as a power of two in seconds, so the settings field shows milliseconds instead. Automatic mode refuses shared camera access, because another app can change exposure out from under the lock. Pause releases the camera before a video call.
+
+## Twenty-five regions, then their median
+
+With exposure held still, the remaining problem is which part of the picture to believe. The meter divides each frame into a 5×5 grid of regions. Inside a region it builds a histogram of luma and trims the darkest and brightest tenth of the pixels before averaging, so a small lamp or dark patch inside that tile does not dominate it. The scene reading is the median of those twenty-five regional averages: the thirteenth value after sorting. A change confined to fewer than half the tiles moves the median little; a change that hits most of the frame moves it with the room.
+
+The 2.3.0 tests build 160×120 frames, the size the live reader asks the camera for. When the left 40% of the image is pure white or pure black and the rest sits at 80, the regional meter still reads about 80. The older whole-frame trimmed mean lands more than 20 levels away on the same pixels. In another case a bright foreground covers that same 40% while the background steps between 80 and 0. The controller still gets within one brightness point of the background's target within three seconds of simulated time, moving at most seven points every tenth of a second. Those frames are synthetic.
+
+Between frames, three recent samples are median-filtered, and a small deadband ignores noise before the filter commits to a new target. Brightness then ramps toward that target with a short time constant, slightly faster when rising than when falling, aiming for a visible transition in roughly one to three seconds. That timing comes from the controller's tests on simulated time. I haven't timed it against real lights.
+
+## Both screens took the change and gave it back
+
+Laptop brightness goes through WMI. Compatible external monitors go through DDC/CI over HDMI, DisplayPort, or USB-C display links that actually expose the control. Each display stores its own preferred level and room reference, so moving one slider teaches only that screen. A built-in Test both screens control writes a five-point change, reads the native level back, and restores the original value.
+
+On the Windows laptop used for the 2.3.0 check, with that ACER webcam and an MSI MAG 27CQ6F on DDC/CI, the test recorded laptop 61% → 66% → 61% and MSI 40% → 45% → 40%, both PASS. Those are the levels the drivers reported back. I didn't measure the light leaving either panel. The release build also held exposure at 31.25 ms through the driver on that camera.
+
+<Figure src="/images/autobrightness/settings.jpg" alt="AutoBrightness settings showing fixed exposure at 31.25 ms, per-display limits, and PASS lines for laptop and MSI brightness readback and restore." caption="The screen test changes each supported display by five points, reads it back, and restores it. PASS means the native level matched the request and then returned to where it started." />
+
+## A webcam reading is still only a picture
+
+During the same release work, the ACER camera returned near-black frames at the locked 31.25 ms exposure, then later read about 118.5 out of 255 with no restart and no exposure change. Automatic mode stayed on and both displays followed the new reading. I wasn't controlling the room lighting, so I can't say what changed, and a near-black reading in a visibly lit room still needs a look at the camera or its driver.
+
+A large object close to the lens can still pull a real reading, and so can a reflection of the screen itself. A webcam held at a fixed exposure measures how bright its picture is, which makes it a rough stand-in for an ambient light sensor.

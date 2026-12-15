@@ -1,0 +1,39 @@
+---
+title: "What a transcript costs after 300 turns"
+date: "2026-12-14"
+excerpt: "In Convai's Unity SDK, each partial transcript update used to rebuild the whole chat history, and what one update allocates now measures the same at 20, 100 and 300 retained turns."
+image: "/images/what-a-transcript-costs-after-300-turns/cover.jpg"
+imageAlt: "A pencil finishes a single blue line on the top card of a thick stack of blank cards."
+---
+
+A character is still mid-sentence. Speech recognition sends another partial of the same turn. The chat panel already holds dozens of finished lines. In an earlier build of Convai's Unity SDK, that one partial rebuilt every settled turn again: new snapshot objects, new index dictionaries, and a fresh mapping into the public transcript models. The longer the room had been talking, the more each tiny update cost.
+
+The SDK is the Unity package that puts a spoken conversation on a game character. I've worked on it since 2022. In September 2026 I went through the hot paths that run while someone is speaking, transcript updates among them, against a budget for desktop, mobile and VR. The measurements below are from the Unity Editor only. The reuse work shipped in 4.6.1 that same month, and it is still how 5.0.0, the current release from November 2026, publishes transcripts. Most of the implementation was written by AI coding agents I directed.
+
+## Each partial rebuilt the history it had already settled
+
+An interim update is a speech fragment that belongs to a turn that is still open. The engine already had immutable snapshots of every finished turn. The obvious path was to rebuild the whole timeline from the live turn table whenever any turn changed: reorder, re-project each turn into display text, rebuild `TurnsById` and `LatestTurnByParticipant`, then hand the facade a new list to map again for subscribers.
+
+On Unity 6000.3.21f1 in the Editor, in Edit Mode, with Deep Profile off, we measured that path under a test-owned profiler marker. The workload seeded 20 completed retained turns plus one open turn, warmed 1,000 interim publishes, then measured two batches of 100. The second batch allocated 2,749,800 bytes, which is 27,498 bytes per interim update. That was the baseline at only 20 settled turns. A live session that kept hundreds of turns would pay more on every partial.
+
+## The counter that always said zero
+
+Before we trusted those numbers, an older style of allocation test collected, warmed up, and called `GetAllocatedBytesForCurrentThread`. Seven cases that deliberately retained a 1 KiB array still reported zero, so a "zero allocation" pass meant nothing on this Editor's Boehm GC. Reading the whole-frame allocated-byte counter did see the control, and also 1,048,608 bytes from a different worker thread in the same window.
+
+So the release gates read the profiler's hierarchy GC-byte column under unique markers on the main thread, and they refuse a missing sample. The same retained 1 KiB array has to show up as at least 1,024 bytes; on that Editor it measured 1,056. Without that control, the flat scaling claim below would be another false zero.
+
+## Settled turns stay by reference
+
+In 4.6.1, finished turns keep versioned, immutable snapshots. An interim update republishes the settled `CommittedTurns` array and those turn instances by reference, and rebuilds only the open turns. `TurnsById` and `LatestTurnByParticipant` are read-only views over the settled index plus the open turns, not new dictionaries. The public facade reuses mapped models keyed by the snapshot instance the engine already shared. A commit, interruption, correction, rename, or removal still rebuilds the affected settled data, copy-on-write, so a listener that already received a batch keeps the content it was given.
+
+Under the same Editor measurement, at 20, 100, and 300 retained turns, an interim update allocated 2,892 bytes in the engine, and 4,732 bytes when the public facade was included. The three depths matched. The package tests keep one ceiling for every depth, 3,200 bytes for the engine and 5,200 for engine plus facade, so a cost that grows with history fails the test once it crosses that ceiling. A new turn instance is no longer a signal that a turn changed. Compare `Revision` or the change kind on the delivered batch.
+
+The same release also stopped writing streamed transcript text to the Unity console at Info. That's a separate cost on the live path, and it isn't in the byte figures above.
+
+## Chat keeps the line and captions follow the voice
+
+History and live captions are different products of the same room. Chat is what was generated: after an interruption the finished reply stays in the log, marked interrupted, so a player can scroll back to the words that were cut off. Captions are what is being heard now: when the character stops, or is cut off, the caption stream marks that cue completed or interrupted, and the view decides when it leaves the screen. Mixing the two rules is how a UI ends up appending every partial into a row, or wiping the chat when the voice stops. The 5.0 transcript API keeps one bounded history with stable entry IDs and complete text snapshots, and a separate caption stream with at most one cue per speaker.
+
+## Only the Editor numbers are measured
+
+All of the byte counts here come from the Unity 6000.3.21f1 Editor in Edit Mode, on a synthetic workload at 20, 100 and 300 retained turns. I haven't run the same gates on a player build, a phone or a headset, and settling or correcting a turn still allocates.
