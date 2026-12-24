@@ -1,6 +1,6 @@
 ---
 title: "Beatrex Ball"
-summary: "A small Unity game for Android where a bouncing ball climbs an endless staircase, and I kept the staircase climbable by fixing every jump's height and making only the sideways position random."
+summary: "I made an Android game where you steer a bouncing ball up an endless staircase to EDM or lo-fi."
 year: 2020
 group: "Games"
 kind: "Android game"
@@ -9,33 +9,33 @@ url: "https://rishavnathpati.itch.io/beatrex-ball-musync"
 repo: "https://github.com/rishavnathpati/Beatrex_Ball_MuSync-Unity-Android"
 ---
 
-In Beatrex Ball the stairs never stop coming. The game lays down a new stair every 0.3 seconds whether anyone is climbing or not, so every rule that keeps a run fair has to hold for stairs the player hasn't reached yet, sometimes dozens of them.
+In an early version of Beatrex Ball, every stair was a little higher than the last. The ball bounced just as high every time. If you played well enough, your reward was eventually a stair you couldn't reach.
 
-It's a small hyper-casual game I made in Unity over two weeks in June 2020 and put on itch.io. You drag sideways to steer a ball that bounces up an endless staircase while an EDM or lo-fi track plays. The spectrum bars along the bottom follow the track, and the colors change on every bounce.
+I made this little Android game in Unity over two weeks in June 2020 and put it on itch.io. You drag sideways to steer the ball as it bounces. Pick an EDM or lo-fi track and the bars along the bottom move with the music. The colors change on every bounce.
 
-<Figure src="/images/beatrex-ball/gameplay-1.png" alt="Gameplay at a score of 10: the ball arcs between dark stairs above a row of yellow-green spectrum bars" caption="Each stair sits the same height above the last. Only its sideways position changes." />
+<Figure src="/images/beatrex-ball/gameplay-1.png" alt="Gameplay at a score of 10: the ball arcs between dark stairs above a row of yellow-green spectrum bars" caption="Once you've landed, you can start steering toward the next stair. The gap between stairs stays the same." />
 
-## Every stair is the same jump
+## How high should the next stair be?
 
-The ball doesn't bounce off the stairs with physics. When it lands on one while falling, the code sets its upward speed to 25 units per second, whatever speed it arrived with. With every bounce starting the same way, the generator can put every stair after the first the same distance above the one before: 6 units.
+When the ball lands on a stair on its way down, I set its upward speed to 25 units per second. That gives it the same start on every bounce, however fast it was falling.
 
-The gap was a flat 5 units at first. On June 13 I made it grow by 0.02 with every stair, which would sooner or later outgrow a bounce of fixed height, so on June 15 I took the growth out and made the gap a flat 6.
+I started with a gap of 5 units. On June 13 I tried adding 0.02 units to the gap with each new stair. Two days later I took that out and settled on 6 units all the way up. I kept the sideways position random, anywhere from -4.6 to 4.6. The ball moves as far as you drag your finger, up to 5.5 units either way, so you can steer to either edge of the staircase.
 
-Everything random happens sideways. Each stair gets a position between -4.6 and 4.6, and dragging moves the ball directly by the finger's offset, clamped at 5.5 either way, which puts every stair within reach. So all the randomness is in the one direction the player fully controls.
+<Figure src="/images/beatrex-ball/gameplay-2.png" alt="Gameplay at a score of 27, with blue orb sprites beside two of the stairs" caption="The meter at the top left counts the blue orbs you collect. Every tenth orb gives you a boost." />
 
-<Figure src="/images/beatrex-ball/gameplay-2.png" alt="Gameplay at a score of 27, with blue orb sprites beside two of the stairs" caption="The blue sprites are orbs, the same icon as the meter at top left. Every tenth one launches the ball upward." />
+## Where the spikes go
 
-## Spikes that always leave a way through
+Touch a spike from either direction and your run usually ends. A plain stair is 3.2 units wide. On a spiked stair you get a landing pad just 1.4 units wide, with a spike block about 2 units wide on one side.
 
-A spike normally ends the run on any touch, including the ball passing up through it. A spiked stair is a short pad, 1.4 units wide against 3.2 for a plain stair, with a spike block about 2 units wide on one side. Three rules decide where they go: none on the early stairs, a 2-in-9 chance after that, and never two in a row. Over a long run that settles at 2 spiked stairs in 11, about 18%, and the stair after a spike is always a full-size plain one.
+I originally introduced spikes once you scored more than 10 points. The game adds a stair every 0.3 seconds, though, even if you haven't climbed anywhere. By the time you scored 10, there could already be dozens of stairs above you. I also alternated the side the spike appeared on by stair number. On the far right that could put the center of the landing pad at 5.8. You could just about reach its inner edge.
 
-My first version turned spikes on once the score passed 10 and alternated the spike's side by stair number. Neither fits a generator on a timer. By the time the score passes 10, the spawner has already laid down dozens of stairs, so the rule changed behavior at whatever stair happened to be next. And an alternating side could put the spike toward the middle of the screen. For a stair at the right edge, that pushed the pad's center out to 5.8, past where the ball's center can go, leaving only its inner edge in reach.
+On June 15 I changed the first rule to count stairs. Starting with stair 32, each stair has a 2-in-9 chance of getting a spike unless the previous stair had one. That works out to about 2 in 11 stairs over a long run, or 18%. The spike now sits on the outside edge, so you can land toward the middle of the screen and you always get a full-size stair next.
 
-I changed both on June 15. Spikes can now appear from the 32nd stair on, however fast you climb. The spike goes on the side the stair is on, so a stair on the right half gets its spike on the right, and the pad always faces the middle.
+## A faster phone gets a shorter bounce
 
-## The jump height depends on the frame rate
+There's still a catch with that 6-unit gap. Unity applies its usual gravity of 9.81 every 0.02-second physics step. My code also takes 0.4 off the ball's upward speed every time the game draws a frame. The faster it draws, the sooner the ball starts coming down.
 
-The 6-unit gap leaves less room than it looks. The ball has two kinds of gravity: Unity's usual 9.81, applied in the 0.02-second physics step, and an extra 0.4 taken off its speed in every rendered frame. The second one is per frame, not per second, so the rise depends on how fast the game draws. I replayed those two rules in a short Python simulation, separate from the game:
+I put those two rules into a small Python simulation to see how high the ball would go.
 
 ```text
 frames per second    rise after a bounce
@@ -45,4 +45,6 @@ frames per second    rise after a bounce
 120                   5.3 units
 ```
 
-The ball needs to rise more than 6. At 30 fps, which Unity uses on phones when a game doesn't set a frame rate, it clears the next stair with room to spare. Somewhere around 100 fps it stops reaching the next stair at all. The speed-up every 60 points raises the bounce further, since the per-frame gravity is spread over more game time. The fix is to apply that extra gravity in the physics step, which would give every phone the same rise. I haven't made it.
+At Unity's default of 30 frames per second on phones, the ball clears the next stair easily. Somewhere around 100 frames per second it can't get there anymore. There's another wrinkle every 60 points, when the game speeds up. More game time passes between frames, so the extra gravity has less effect and the ball bounces higher.
+
+Applying that extra gravity in the physics step would give every phone the same bounce height. The published game still does it once per frame.

@@ -8,11 +8,7 @@ import { education, experience } from '@/lib/data/experience';
 import { site } from '@/lib/data/site';
 import { skillGroups } from '@/lib/data/skills';
 
-export const metadata = pageMetadata(
-  'About',
-  'Software engineer at Convai, working mostly in Unity and C# on real-time interaction and embodied characters. Experience, education, and skills.',
-  '/about',
-);
+export const metadata = pageMetadata('About me', about.background, '/about');
 
 export default function AboutPage() {
   const [job] = experience;
@@ -20,17 +16,17 @@ export default function AboutPage() {
   return (
     <>
       <PageIntro
-        title="About"
+        title="About me"
         facts={[
           ['Now', `${job.title}, ${job.company}`],
           ['Based', site.location],
           ['Local time', <Clock key="clock" />],
         ]}
       >
-        <p className="pos">{about.headline}</p>
+        <p className="pos">{about.background}</p>
       </PageIntro>
 
-      <Section label="Background">
+      <Section label="What I work on">
         <div className="cols">
           {about.paragraphs.map((paragraph) => (
             <p key={paragraph}>{paragraph}</p>
@@ -38,7 +34,7 @@ export default function AboutPage() {
         </div>
       </Section>
 
-      <Section label="Experience">
+      <Section label="Where I’ve worked">
         <TimeIndex
           heads={['Period', 'Role', 'Work']}
           items={experience.map(({ period, title, company, location, description }) => ({
@@ -56,7 +52,7 @@ export default function AboutPage() {
         />
       </Section>
 
-      <Section label="Education">
+      <Section label="Where I studied">
         <TimeIndex
           heads={['Period', 'Course', 'Notes']}
           items={education.map(({ period, degree, institution, location, description }) => ({
@@ -68,7 +64,7 @@ export default function AboutPage() {
         />
       </Section>
 
-      <Section label="Skills">
+      <Section label="What I use">
         <div className="cols four">
           {skillGroups.map(({ title, skills }) => (
             <div key={title} className="stack" data-reveal>
@@ -88,9 +84,9 @@ export default function AboutPage() {
           {site.email}
         </a>
         <p className="body">
-          Or see{' '}
+          I also take on{' '}
           <Link href="/hire" className="link">
-            what I take on as freelance work
+            freelance Unity projects
           </Link>
           .
         </p>

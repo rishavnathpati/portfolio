@@ -1,6 +1,6 @@
 ---
 title: "RideDeck"
-summary: "An Android app that runs beside Google Maps in split screen on a handlebar-mounted phone, with large music controls for any player, favorite-contact dialing, and Bluetooth status."
+summary: "I wanted big music buttons beside Google Maps on my handlebar-mounted phone. RideDeck gives each app half the screen."
 year: 2026
 group: "Apps and tools"
 kind: "Android app"
@@ -10,31 +10,31 @@ image: "/images/ridedeck/cover.jpg"
 imageAlt: "A phone clamped across motorcycle handlebars shows a blue map route on the left and three round playback buttons on the right."
 ---
 
-With a phone clamped to motorcycle handlebars, the map and the music both want the whole screen. Skipping a song means leaving Google Maps for a music app, and the buttons there are too small to hit with gloves on.
+I wanted to skip a song without leaving Google Maps on the phone clamped to my handlebars. The music app's buttons are small enough to be awkward in gloves, and I already had a phone. Buying another display for Android Auto or CarPlay felt like a lot to get a Next button.
 
-RideDeck is my fix: an Android app that sits beside the real Maps app in split screen. Its half shows the current track and three glove-sized buttons: Previous, Play/Pause, and Next. I wanted that on the phone I already had, without buying a dashboard display for Android Auto or CarPlay. I built it with AI coding agents.
+I built RideDeck with AI coding agents. Maps gets one half of the screen. My half has the track name and three big buttons for Previous, Play/Pause and Next. I can also call a favorite contact and check the Bluetooth status.
 
 <Shots>
 ![The RideDeck dashboard on an emulator: a test track title, large Previous, Pause and Next buttons, the status Playing · Symfonium, an Open Symfonium button, a Player: Automatic button, a reminder to confirm motorcycle mode in Maps, and Maps and Start ride buttons](/images/ridedeck/dashboard.jpg)
 </Shots>
 
-Here it's controlling Symfonium, a player RideDeck knows nothing about in advance. "Player: Automatic" means RideDeck picked it on its own.
+That's Symfonium on the emulator. I left the player setting on Automatic and RideDeck found it.
 
-## Maps won't say which mode it chose
+## Getting Maps into the other half
 
-The riskiest part was Maps, which I wasn't building. RideDeck does no navigation. Maps does that in the other half of the screen, so I tested that pairing before anything else. The first prototype was a destination field, a Start ride button, and a tap counter. On an emulator, Maps opened in the adjacent window, the route, next turn, and ETA stayed readable, and the panel kept working through rotation and divider changes. I added music only after that worked.
+My first prototype had a destination field, a Start ride button and a tap counter. Before adding music I wanted to see whether I could still use my panel once Maps opened beside it. On the emulator I could read the route, next turn and arrival time. I could also keep tapping the counter after rotating the screen or moving the divider.
 
-Maps accepts a directions link with `travelmode=two-wheeler`, and RideDeck sends exactly that. On the emulator the preview opened in Drive mode anyway, offering car, transit, and walking, and another app has no way to read which mode Maps picked. So the button says "Request motorcycle route", the panel tells the rider to confirm the mode in Maps, and nothing falls back to driving. The rider has to check the mode by eye.
+RideDeck sends Maps a directions link with `travelmode=two-wheeler`. Maps opened the preview in Drive mode anyway. On that emulator I could choose car, transit or walking. RideDeck can't read the mode Maps picked, so the button says “Request motorcycle route” and there's a reminder to check the mode in Maps. RideDeck never substitutes a driving route.
 
-## Without a list, RideDeck has to choose
+## My own music player didn't show up
 
-At first RideDeck accepted media sessions from YouTube Music only. On my phone it showed no player at all, because the player I use there has a different package name and the list filtered it out. I added that player to the list. Later I dropped the list altogether so any player works, and RideDeck now reads every active media session on the phone. A media session is how an Android player publishes what's playing and which commands it accepts.
+I started with a list containing just YouTube Music. When I opened RideDeck on my phone, I got no player at all. The app I actually use had a different package name. I added it to the list, then eventually removed the list altogether.
 
-Android gives the list of sessions to an ordinary app only if the user has enabled it as a notification listener. RideDeck carries a listener service that never reads a notification, and the rider has to grant Notification Access in system settings, which covers far more than RideDeck uses it for. If the grant is revoked, a settings observer catches it, RideDeck drops every session, and the buttons go dim.
+Android players can publish a *media session*, which tells other apps what's playing and which controls are available. RideDeck can use any player with an active session. To get the list, I have to grant it Notification Access in Android settings. That's a broad permission. RideDeck uses it to see the sessions and never reads a notification. Revoking it drops the sessions and dims the controls.
 
-With several players holding sessions, something has to decide which one gets Next. I could let Android decide by sending a system-wide media key, the same event a headset button sends. Android delivers that to whichever session it treats as current. That breaks as soon as the rider has chosen something else. If I've picked a paused Symfonium and YouTube Music starts playing, a media key goes to YouTube Music while the screen still says Symfonium.
+With two players open, I also needed Next to go to the player whose name I could see. Say I've picked Symfonium, paused it, and then started YouTube Music. If I send the same system-wide key as a headset button, Android can send Next to YouTube Music while my panel still says Symfonium.
 
-So RideDeck chooses, and sends every command only to the player it shows. Even when a player offers only a combined play/pause action, the key event goes to that one controller. The choice is one chain, run again whenever a session appears, disappears, or changes state:
+I send each command directly to the selected session, including when a player only offers a combined play/pause button. Here's how RideDeck picks the session when the list or playback state changes.
 
 ```kotlin
 val controller = sessions[manuallySelectedToken]?.controller
@@ -44,27 +44,25 @@ val controller = sessions[manuallySelectedToken]?.controller
     ?: sessions.values.firstOrNull()?.controller
 ```
 
-A player I picked by hand wins for as long as its session exists. Otherwise the current player keeps the controls while it plays, so a second app starting up doesn't take them. Then any playing player, then the current one even if paused, then whatever is left. When a pinned player's session ends, RideDeck goes back to automatic and won't revive the old pick. It watches sessions for as long as its window is visible, not only while it has focus, because in split screen Maps usually has the focus.
+A player I've picked keeps the controls until its session closes. In Automatic, the current player keeps them as long as it's playing. Otherwise RideDeck takes another playing session, keeps the current paused one if it can, or takes the first one left. When a manual pick disappears, the app goes back to Automatic. It keeps watching while the window is visible, since Maps usually has the focus.
 
-I checked this on the emulator with real players and silent test tracks. With Symfonium picked and paused, I started YouTube Music. RideDeck stayed on Symfonium, through a rotation to landscape and back. Choosing Automatic moved the controls to YouTube Music.
+I tried this on the emulator with real players and silent test tracks. I picked Symfonium, paused it and started YouTube Music. Symfonium kept the controls even after I rotated to landscape and back. Switching to Automatic gave them to YouTube Music.
 
 <Shots>
 ![The Choose player dialog listing Automatic, Symfonium with a paused test track, and YouTube Music playing a different test track](/images/ridedeck/player-chooser.jpg)
 ![The dashboard after choosing Automatic: Playing · YouTube Music, test track three, and Open YouTube Music](/images/ridedeck/automatic-follows.jpg)
 </Shots>
 
-Left: Symfonium pinned and paused while YouTube Music plays. Right: after choosing Automatic, the controls follow the player that's playing.
+The first screenshot shows both sessions. In the second I've switched to Automatic. I keep the player's name on the dashboard because it's easy to forget I picked the paused one.
 
-The pin is sticky on purpose. A rider who forgets it will press Next on a player they've stopped listening to, so the dashboard always shows which player is selected.
+## Sometimes I have to press Play in the player first
 
-## A button only works if the player offers it
+On my phone, one of the two players offered Play, Pause and Next. Its session didn't offer Previous, so RideDeck left that button disabled.
 
-Each session lists the actions it supports, and RideDeck enables a button only when the selected player lists that action. On my phone, one of the two players I tested offered Play, Pause, and Next but no Previous, so Previous stayed disabled instead of silently doing nothing.
+The same player had an old session marked Stopped. Tapping Play in RideDeck did nothing until I started the video inside the player itself. After that, Play, Pause and Next all worked. RideDeck can control an active session, but it can't wake that stale one.
 
-That player's old session sat in a Stopped state, and RideDeck's Play did nothing. Once I started the video inside the player, RideDeck's Play, Pause, and Next all worked. RideDeck controls active sessions. It can't wake a stale one, so sometimes the rider has to start playback in the player first.
+## I haven't taken it out on a ride yet
 
-## Not on a real ride yet
+I've installed RideDeck on my phone and checked the music controls with two players. I've only tried Symfonium, automatic player switching and the split screen beside Maps on the emulator. After a controlled process restart there, the ride state and controls came back. Android split the windows apart, so I may have to pair them again from Recents.
 
-RideDeck is a personal prototype installed on my phone, where I checked the music controls with two players. Symfonium, the automatic switching between players, and the split screen beside Maps were checked only on the emulator. After a controlled process restart there, the ride state and music controls came back, but Android broke up the split screen, so I may have to pair the apps again from Recents.
-
-I haven't taken it on an actual ride. Gloves, sunlight, helmet audio, and motorcycle mode in Maps are all unchecked. I still don't know whether Maps on my phone honors the two-wheeler request at all. Until I've seen it, the button stays a request.
+I still need to see how the buttons feel with gloves, whether I can read them in sunlight, and how helmet audio behaves. I also don't know whether Maps on my phone will honor the motorcycle request. For now I have to check that in Maps myself.

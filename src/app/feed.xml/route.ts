@@ -26,7 +26,7 @@ export function GET() {
   <channel>
     <title>${escape(site.name)}</title>
     <link>${siteUrl}/blog</link>
-    <description>Blog posts by ${escape(site.name)}</description>${items}
+    <description>${escape(site.blogDescription)}</description>${items}
   </channel>
 </rss>
 `,

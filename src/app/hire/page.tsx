@@ -5,9 +5,10 @@ import { pageMetadata } from '@/lib/config/metadata';
 import { faqs, services, steps } from '@/lib/data/services';
 import { site } from '@/lib/data/site';
 
-const description = 'Freelance Unity engineering: architecture, AI and voice pipelines, networking, XR, SDKs, and tooling.';
+const description =
+  "I take on freelance Unity work. I can help you get a prototype running, add voice to a character or figure out why a game slows down on a phone or a Quest.";
 
-export const metadata = pageMetadata('Hire', description, '/hire');
+export const metadata = pageMetadata('Work with me', description, '/hire');
 
 export default function HirePage() {
   const mailto = `mailto:${site.email}?subject=${encodeURIComponent('Project brief')}`;
@@ -15,20 +16,17 @@ export default function HirePage() {
   return (
     <>
       <PageIntro
-        title="Freelance Unity engineering"
+        title="Work with me"
         facts={[
           ['Based', site.location],
           ['Local time', <Clock key="clock" />],
           ['Reply', 'Usually within a day'],
         ]}
       >
-        <p className="lede">
-          I take on Unity projects where the hard part is the system underneath: architecture, AI and voice pipelines,
-          networking, XR, and the tools other developers build on.
-        </p>
+        <p className="lede">{description}</p>
         <p className="mt-8">
           <a href={mailto} className="btn">
-            Email a brief{' '}
+            Tell me about your project{' '}
             <span className="arr up" aria-hidden="true">
               ↗
             </span>
@@ -36,40 +34,44 @@ export default function HirePage() {
         </p>
       </PageIntro>
 
-      <Section label="Why hire me">
+      <Section label="My work">
         <ul className="offer">
           <li data-reveal>
-            <h3>Conversational AI in Unity</h3>
+            <h3>Voice in Unity</h3>
             <p>
-              I have worked on Convai&rsquo;s Unity client since 2022: streaming speech, gRPC services, editor tooling
-              for designers, and performance work for Quest-class hardware. The{' '}
-              <Link href="/about" className="link">
-                About page
+              I’ve worked on{' '}
+              <Link href="/projects/convai-integration" className="link">
+                Convai’s Unity SDK
               </Link>{' '}
-              has the full history.
+              since 2022. One of the problems I had to solve was getting a character to stop talking when you
+              interrupted them. On a phone, the character could hear its own voice and interrupt itself.
             </p>
           </li>
           <li data-reveal>
-            <h3>Prototype to release</h3>
+            <h3>Mobile games</h3>
             <p>
-              Before that I built mobile games in Unity, first at a studio and then freelance, where I took iOS and
-              Android games from prototype to release.
+              I started out at a game studio and then took on freelance work. I’ve taken games from the first
+              playable version to release on iOS and Android. You can read more about{' '}
+              <Link href="/about" className="link">
+                where I’ve worked
+              </Link>
+              .
             </p>
           </li>
           <li data-reveal>
-            <h3>Written down</h3>
+            <h3>How I explain my work</h3>
             <p>
-              I write down what I build, including what doesn&rsquo;t work yet. The write-ups for{' '}
+              If you’re curious about the decisions I make along the way, I’ve written about{' '}
               <Link href="/projects/inkbed" className="link">
-                Inkbed
+                when to attach a pen to a 3D printer
               </Link>{' '}
               and{' '}
               <Link href="/projects/twenty-nine" className="link">
-                Twenty Nine
-              </Link>{' '}
-              show how I document a system, and the rest are under{' '}
+                how to coach someone at cards without peeking at the other hands
+              </Link>
+              . There’s more on my{' '}
               <Link href="/projects" className="link">
-                Projects
+                projects page
               </Link>
               .
             </p>
@@ -77,7 +79,7 @@ export default function HirePage() {
         </ul>
       </Section>
 
-      <Section label="Services">
+      <Section label="What I can help with">
         <ul className="offer">
           {services.map(({ title, description }) => (
             <li key={title} data-reveal>
@@ -88,7 +90,7 @@ export default function HirePage() {
         </ul>
       </Section>
 
-      <Section label="How it works">
+      <Section label="How we’d work together">
         <ol className="cols four steps">
           {steps.map(({ title, description }) => (
             <li key={title} className="stack" data-reveal>
@@ -110,13 +112,13 @@ export default function HirePage() {
         </dl>
       </Section>
 
-      <Section label="Start">
+      <Section label="Email me">
         <a href={mailto} className="mail">
           {site.email}
         </a>
         <p className="body">
-          Send a short brief: what the system has to do, the platforms you target, and your timeline. I usually reply
-          within a day.
+          Let me know what you’re building, where you want it to run and when you need it. If something’s
+          breaking, a short screen recording would help as well. I usually reply within a day.
         </p>
       </Section>
     </>

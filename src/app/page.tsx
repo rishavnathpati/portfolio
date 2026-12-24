@@ -37,16 +37,23 @@ export default function HomePage() {
         ]}
       >
         <p className="pos">{about.headline}</p>
-        <p className="body">{about.intro}</p>
+        <p className="body">
+          Outside of work, I play a card game called 29 with my friends every week. I wanted to practise in
+          between games, so I built{' '}
+          <Link href="/projects/twenty-nine" className="link">
+            a version I could play with three bots
+          </Link>
+          . I ended up adding a coach as well to tell me when I’ve bid too high.
+        </p>
         <ul className="links">
           <li>
             <Link href="/projects" className="link">
-              Projects
+              My projects
             </Link>
           </li>
           <li>
             <a href={`mailto:${site.email}`} className="link">
-              Email
+              Email me
             </a>
           </li>
           {site.links.slice(0, 2).map(({ label, href }) => (
@@ -59,7 +66,7 @@ export default function HomePage() {
         </ul>
       </PageIntro>
 
-      <Section label="Selected work">
+      <Section label="What I’ve built">
         <div className="plates">
           {projects
             .filter((project) => project.featured)
@@ -84,11 +91,11 @@ export default function HomePage() {
               →
             </span>
           </Link>
-          <p>The 2026 ones are personal prototypes that I built with AI coding agents.</p>
+          <p>I used AI coding agents to help build several of my personal projects.</p>
         </div>
       </Section>
 
-      <Section label="Experience">
+      <Section label="Where I’ve worked">
         <TimeIndex
           heads={['Period', 'Role', 'Work']}
           items={experience.map(({ period, title, company, location, description }) => ({
@@ -100,7 +107,7 @@ export default function HomePage() {
         />
         <div className="more">
           <Link href="/about" className="link">
-            Background, education, and skills{' '}
+            More about me{' '}
             <span className="arr" aria-hidden="true">
               →
             </span>
@@ -123,7 +130,10 @@ export default function HomePage() {
       )}
 
       <Section label="Work with me">
-        <p className="lede mt-0!">I take on freelance Unity work where the hard part is the system underneath.</p>
+        <p className="lede mt-0!">
+          I take on freelance Unity work as well. If you have a build, you can send me a recording of the part
+          you’re stuck on.
+        </p>
         <ul className="offer mt-8">
           {services.map(({ title, description }) => (
             <li key={title}>
@@ -134,7 +144,7 @@ export default function HomePage() {
         </ul>
         <div className="more">
           <Link href="/hire" className="link">
-            How I work, and common questions{' '}
+            How we can work together{' '}
             <span className="arr" aria-hidden="true">
               →
             </span>
@@ -165,7 +175,7 @@ export default function HomePage() {
           <div>
             <dt className="lab">Reply</dt>
             <dd>
-              Usually within a day. I&rsquo;m in {site.location}, {site.utcOffset}.
+              I usually reply within a day. I&rsquo;m in {site.location}, {site.utcOffset}.
             </dd>
           </div>
         </dl>

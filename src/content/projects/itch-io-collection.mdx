@@ -1,6 +1,6 @@
 ---
 title: "Games on itch.io"
-summary: "A one-day Wordle clone in Unity whose letter check colors repeated letters differently from Wordle, and a game-jam entry."
+summary: "I made Wordly in a day and built Spacio with a teammate for the GMTK Game Jam. Both are on itch.io."
 year: 2022
 group: "Games"
 kind: "Unity games"
@@ -8,23 +8,15 @@ stack: ["Unity", "C#"]
 url: "https://rishavnathpati.itch.io/"
 ---
 
-Wordle has one rule you only notice when a letter appears twice, and my clone of it gets that rule wrong. When I paired every one of the game's 2,309 possible answers with every answer as a guess, Wordly colored the tiles differently from Wordle in 4.5% of the pairs.
+Guess EERIE when the answer is CRANE in my game and the first E turns yellow. The last E, sitting exactly where it belongs, turns gray. That's one detail I missed when I made [Wordly](https://rishavnathpati.itch.io/wordly) in Unity in a day back in March 2022.
 
-Wordly is a Wordle clone I made in Unity in one day in March 2022. Among the other games on my itch.io page are Spacio, a game-jam entry, and Beatrex Ball, which has [its own page](/projects/beatrex-ball).
+You get six tries at a five-letter word. Green means you've put a letter in the right place, yellow means it belongs somewhere else, and gray means there are no copies left to match. I gave Wordly 2,309 possible answers. It picks one at random each time the scene loads, so you can play again without waiting until tomorrow.
 
-## A clone that plays like the original
+<Figure src="/images/itch-io-collection/wordly.jpg" alt="Wordly board with three guesses, CRANE, PARTY and MURAL, colored gray, yellow and green, above an on-screen keyboard." caption="The answer here was BORAX. The A in PARTY is yellow. In MURAL it lands in the fourth spot and turns green." />
 
-[Wordly](https://rishavnathpati.itch.io/wordly) gives you six tries at a five-letter word: green for a right letter in the right place, yellow for a right letter in the wrong place, gray for a letter that isn't in the word. Unlike Wordle, it picks a new random answer from its 2,309 every time the scene loads, so there's no daily word.
+## Where the last E went
 
-<Figure src="/images/itch-io-collection/wordly.jpg" alt="Wordly board with three guesses, CRANE, PARTY and MURAL, colored gray, yellow and green, above an on-screen keyboard." caption="A round against the answer BORAX. The A in PARTY is yellow and the A in MURAL is green, because only MURAL has it in the fourth position, where BORAX has its A." />
-
-## The first E takes the only E
-
-Coloring a guess is easy until a letter repeats. Wordly's check makes one pass over the guess, left to right. For each letter it looks for the first unused copy of that letter in the answer. If there is none, the tile is gray. If that copy sits in the same position, the tile is green, otherwise yellow, and the copy is crossed off so it can't be matched again.
-
-Crossing letters off is the right idea: it stops a single E in the answer from lighting up three E's in the guess. The order is what goes wrong. An early letter in the guess can use up the copy that a later letter needed for its green.
-
-Here is the answer CRANE against the guess EERIE, as Wordly colors it and as Wordle does:
+My check reads your guess from left to right. For each letter, it finds the first unused copy in the answer and crosses it off. That way, if there's only one E in the answer, only one E in the guess gets a color. The bit I missed was deciding *which* E should get it.
 
 ```text
 answer   C       R      A       N      E
@@ -33,14 +25,16 @@ Wordly   yellow  gray   yellow  gray   gray
 Wordle   gray    gray   yellow  gray   green
 ```
 
-The first E of EERIE finds CRANE's only E, in position five. That isn't position one, so the tile turns yellow and the E is crossed off. By the time the check reaches the last E of EERIE, which sits exactly on CRANE's E, there's no E left, so it comes out gray. A doubled letter in the answer causes misses too: a guess letter that sits on the second copy can get matched to the first one and show yellow instead of green.
+The first E uses up the only E in CRANE before my check even gets to the last tile. This can happen the other way around too. If the answer has two copies of a letter, my check can match your guess to the first copy even when you've put the letter right on top of the second one.
 
-Wordle scores in two passes. First it marks every letter in the right place green and crosses off those answer letters. Then it goes through the rest left to right and gives yellow only while an unused copy remains. That way an earlier yellow can't take a green, and the price is one more loop over five letters. The published build still uses the single pass.
+Wordle gives the greens first pick. It marks all the exact matches, then goes through the remaining letters from left to right to assign yellows. It takes one more pass over five letters. My itch.io build still uses the original check.
 
-The 4.5% comes from a Python copy of the check run over all 5.3 million pairs, and it counts only guesses taken from the answer list.
+I copied my check into Python and tried every possible answer as a guess against every possible answer. Wordly colored the tiles differently from Wordle in 4.5% of those 5.3 million pairs. That only covers guesses from the answer list.
 
-## Spacio, a jam entry
+## Spacio and the nearest moon
 
-[Spacio](https://rishavnathpati.itch.io/spacio) is my entry for GMTK Game Jam 2021, made with a teammate, on the theme "Joined Together". You steer a spaceship that collects resources on the way to the next planet, and you have to stay close to a moon or satellite or be lost in space. It's a Windows build.
+I made [Spacio](https://rishavnathpati.itch.io/spacio) with a teammate for GMTK Game Jam 2021. The theme was "Joined Together", and we gave you a spaceship that gets lost in space if you stray too far from a moon or satellite. You have to stay close to one while you collect resources on the way to the next planet. You can play it on Windows.
 
-<Figure src="/images/itch-io-collection/spacio.jpg" alt="A white space shuttle in a starfield with cartoon planets and a bright white star." caption="The shuttle you steer, among the planets it travels between." />
+<Figure src="/images/itch-io-collection/spacio.jpg" alt="A white space shuttle in a starfield with cartoon planets and a bright white star." caption="You fly the little white shuttle between planets in Spacio." />
+
+You'll also find my Android game [Beatrex Ball](/projects/beatrex-ball) on my itch.io page.

@@ -1,27 +1,26 @@
 ---
 title: "Inkbed"
-summary: "A browser app that turns SVG drawings and photos into checked G-code for a Bambu Lab A1 or A1 mini drawing with a pen clamped to its toolhead."
+summary: "I wanted my 3D printer to draw with a pen. Inkbed takes a drawing or a photo and shows me the path the pen would follow."
 year: 2026
 group: "Apps and tools"
 kind: "Web app"
 status: "Prototype"
 stack: ["TypeScript", "React", "Vite", "Web Workers", "d3-delaunay"]
+url: "https://inkbed.vercel.app/"
 featured: true
 image: "/images/inkbed/cover.jpg"
 imageAlt: "A pen clamped to an open-frame desktop printer draws a blue spiral on a sheet of paper."
 ---
 
-The Bambu Lab A1 finds its height by lowering its bare nozzle until it touches the plate. Clamp a pen to the toolhead with its tip below the nozzle, start a file that homes, and the printer drives the pen into the bed before it draws a single line.
+I wanted my Bambu Lab A1 to draw on a sheet of paper. My first version assumed I'd clamp a pen to the toolhead and then start the file. There's a problem with that order. The A1 finds the bed by lowering its bare nozzle until it touches the plate. With a pen sticking out below the nozzle, the printer would drive the pen into the bed.
 
-I wanted my A1 to draw on paper with a pen, so that one fact decides how every file has to start. Inkbed is what I built for it: a web app that runs entirely in the browser, turns an SVG or a photo into a plain G-code file for the A1 or A1 mini, and uploads nothing. It replaced a Python version from April 2026. I built it with AI coding agents.
+That first version was a Python app I started in April 2026. By June its files homed every axis at startup and never stopped for me to fit the pen. I replaced it with Inkbed, a browser app I built with AI coding agents. I can give it an SVG drawing or a photo and download a plain G-code file, the movement instructions for an A1 or A1 mini. Everything stays in the browser.
 
-<Figure src="/images/inkbed/workspace.jpg" alt="The Inkbed window with a two-color rosette on A5 paper on the printer bed. The right panel shows the pen at Z 15.0, a 4 minute job, a warning that the second pen is fitted 2.6 mm higher, three passed checks, and the download button." caption="A two-color drawing during playback. The pen readout says Z 15.0, and the first check warns that the second pen will draw 2.6 mm higher." />
+<Figure src="/images/inkbed/workspace.jpg" alt="The Inkbed window with a two-color rosette on A5 paper on the printer bed. The right panel shows the pen at Z 15.0, a 4 minute job, a warning that the second pen is fitted 2.6 mm higher, three passed checks, and the download button." caption="The preview has the first pen at Z15.0. The warning on the right shows how much higher the second pen will draw." />
 
-## The pen goes in after homing
+## A minute to fit the first pen
 
-The obvious way to plot with a 3D printer is to fit the pen, home, and draw at a fixed height. My Python version did that: by June its files homed every axis at the start by default, and nothing in them stopped for a pen, so the pen had to be clamped before the file began. On the A1 that order can't work, because homing is the one moment the nozzle has to be the lowest thing on the toolhead.
-
-So every file now starts with no pen fitted. This is the start of a real file the app wrote for its sample two-color rosette on A5 paper with default settings. I cut the header comments, the heater-off, extruder-mode, and speed lines, and ten of the twelve waits:
+I used the two-color rosette on A5 paper to check what the app actually writes. Here's part of the file with the default settings. I've left out the header, heater, extruder and speed settings, and ten identical waits.
 
 ```text
 ; Start with NO pen fitted. The printer homes on its nozzle.
@@ -40,27 +39,25 @@ G1 Z18 F900
 G1 Z15 F900
 ```
 
-The head lifts, homes on the bare nozzle, turns bed compensation off, and moves over the first point of the drawing. It comes down to 0.4 mm above drawing height and holds still for 60 seconds, in 5-second steps. That minute is for sliding the pen down until it touches the paper and clamping it. When the file later lowers the nozzle to Z15, the pen presses 0.4 mm past first touch.
+The file starts with no pen fitted. The head lifts, homes on the bare nozzle, switches off bed compensation and moves to the first point. Then the nozzle lowers to Z15.4 and waits for a minute, five seconds at a time. That's when I can slide the pen down until it just touches the paper and clamp it. Lowering the nozzle to Z15 from there gives 0.4 mm of travel past first touch. I don't have to measure the length of the pen.
 
-That changes what a height means. The drawing height is no longer a number I measure for each pen. It is wherever the tip was when I clamped it, and the file only has to get the distances from that point right.
+<Figure src="/images/inkbed/pen.jpg" alt="The Pen panel open: a holder menu set to My own holder, a choice of who sets the pen depth, and fields for drawing height, lift, press, and how far the pen tip sits from the nozzle." caption="With a 3 mm lift and 0.4 mm of press, the tip clears the paper by 2.6 mm between strokes." />
 
-<Figure src="/images/inkbed/pen.jpg" alt="The Pen panel open: a holder menu set to My own holder, a choice of who sets the pen depth, and fields for drawing height, lift, press, and how far the pen tip sits from the nozzle." caption="Press is how far past first touch the pen draws. With a 3 mm lift and a 0.4 mm press, the tip clears the paper by 2.6 mm between lines." />
+I can't extend the timed wait from the printer. If I'm still fitting the pen when time runs out, I have to hit Stop. There's also an option to wait for Resume using `M400 U1`. I haven't checked where the nozzle touches the plate during homing or what the A1 does with its head during that pause. For now the timed wait is the default. If I choose Resume, the file sets the full position and height again in case the head moved.
 
-A timed stop can't be extended from the printer, so if I'm not ready when the minute runs out, the only way out is Stop. There is an option to wait for the printer's Resume button instead (`M400 U1`), but I don't know yet how the A1 behaves during that pause, or where the nozzle touches the plate while homing, so the timed wait is the default. With the Resume option on, the file writes its height and position out in full after the pause, since the head may have moved while it waited.
+## The second pen needs a different height
 
-## Each new pen draws 2.6 mm higher
+When the first color finishes, its pen is still in the clamp. Taking the head back to the original fitting height would put the old tip back on the paper. By the third color it would press into it.
 
-A drawing with several colors can stop again before each later color. Repeating the first stop for a new pen would bring the head back down to where the first pen was fitted. The old pen is still clamped at that point, so its tip would touch the paper, and from the third color on it would be pushed into it.
+I put the color change at travel height instead. With the defaults, the nozzle is at Z18 and the old tip is 2.6 mm clear of the paper. I can remove that pen and slide the next one down to the paper. Now first touch is at Z18, so the new pen draws at Z17.6. The preview tracks that change too.
 
-So the change happens at travel height, where the head already is after the last stroke. The old pen hangs 2.6 mm clear, I take it out, and I lower the new one until it touches the paper. That pen touched down with the nozzle at Z18 instead of Z15.4, so with the same 0.4 mm press it draws at Z17.6. Every later pen draws higher than the one before by the lift minus the press, which is the same 2.6 mm with the defaults. The app tracks each pen at its own height, and so does the preview.
+Each pen needs to reach a little further through the holder. Inkbed shows the extra distance, 2.6 mm per change with these settings, and blocks the download if the head would go above the printer's limit. In the simulator the rosette takes 4 minutes 16 seconds, including two one-minute fitting stops. With Resume it's 2 minutes 16 seconds plus the time I spend on each pen. Both estimates allow 30 seconds for homing.
 
-So the holder has to let each new pen reach 2.6 mm further down than the one before. The app states that distance for the plot in hand, and it refuses a job whose pen changes would carry the head above the printer's height limit. The stops also add time. The app's simulator puts the rosette at 4 minutes 16 seconds, and two of those minutes are the two timed pen stops. With the Resume button the same drawing simulates at 2 minutes 16 seconds, plus however long I take at each stop. Both figures assume 30 seconds for homing.
+## Checking the file before download
 
-## The checker has to know which pen is in
+Once the app has written a file, a separate piece of code reads it line by line. It needs to know which pen is fitted, so the writer marks the first line after each fitting stop. From that line on, the checker uses the new pen's drawing height as its lower limit.
 
-I set one rule for the app: no file leaves it that the app itself would not run. Before the download unlocks, a second reader, kept separate from the code that writes the file, checks the text line by line. Among other things it refuses any move below the fitted pen's drawing height, because once a pen is in, going lower pushes it into the bed.
-
-With pen changes there is no single drawing height. The writer hands the checker the line where each pen's heights take effect, the first line after its stop, and from there the floor rises to that pen's height. I edited copies of the rosette file and ran the checker on each:
+I made a few edits to copies of the rosette file to see what would get through.
 
 ```text
 as written: passes
@@ -71,22 +68,20 @@ two commands on a line: Line 17 has two commands, which this app never writes an
 second G28 after pen fit: Line 1109 homes a second time; a fitted pen would be driven into the bed. | Line 1110 lowers the pen where it may not be over the paper.
 ```
 
-Look at the second and third rows. Lowering the second pen to Z15 would push its tip 3 mm past the point where it first touches the paper, and a checker that knew only the first pen's floor passes that file without a word.
+Sending the second pen to Z15 would push it 3 mm past first touch. When I told the checker about only one pen, it let that move through. With both pens accounted for, it caught the line. It also rejects a second homing command and spelling the app never writes, including lowercase commands. I don't want to accept a line the printer might read differently.
 
-The spelling rows come from another worry. The checker's parser is forgiving and printer firmware may not be, so a line the two read differently could hide a move. The checker refuses any line not spelled exactly as the app writes one.
+<Figure src="/images/inkbed/blocked.jpg" alt="A sheet of A5 paper placed almost entirely off the right edge of the printer plate, hatched where the pen cannot reach. The checks panel says the pen cannot reach any part of the paper inside its blank border and names the settings that fix it, and the note under the download button says the file unlocks once the problems are cleared." caption="I moved the paper almost entirely off the plate. The only strip in reach is inside the blank border, so Inkbed explains what to adjust before I can download the file." />
 
-<Figure src="/images/inkbed/blocked.jpg" alt="A sheet of A5 paper placed almost entirely off the right edge of the printer plate, hatched where the pen cannot reach. The checks panel says the pen cannot reach any part of the paper inside its blank border and names the settings that fix it, and the note under the download button says the file unlocks once the problems are cleared." caption="With the sheet almost entirely off the plate, the strip still on it falls inside the blank border, so there is nowhere the pen may touch down. The app names the settings to change and the download stays locked." />
+## The clock was moving and the ink wasn't
 
-## Play moved the clock but not the drawing
+When I pressed Play in the preview, the time and pen height updated, but the drawing stayed put. Dragging the slider worked fine.
 
-Pressing Play advanced the time readout and the Z height while the drawing on the table stayed where it was. Dragging the slider drew the job normally.
+I logged a few seconds of playback. Each tick asked for a redraw on the next frame, then the next tick cancelled it just before it could paint. Dragging the slider left enough time between updates for a redraw to finish.
 
-Each time update asked the table to redraw on the next animation frame and cancelled any redraw still waiting. Play advances the clock on every frame, so that cancel ran just before the waiting redraw would have painted. When I logged a few seconds of playback, nearly every scheduled redraw had been cancelled before it painted. Scrubbing only updates when the thumb moves, so its redraws had time to run.
+I changed playback to let a queued redraw finish. If another update comes in, the preview paints again on the following frame. There's now a check that watches for the actual ink to change during playback.
 
-The fix is to leave a waiting redraw alone and, if another update arrives while it is queued, paint again on the following frame. A smoke check now fails unless the ink on the table changes while a job plays.
+## Have I drawn anything with it yet?
 
-## Nothing has run on a printer yet
+I got as far as a pause on the printer in December. I still don't have a finished drawing on paper. What you see in the screenshots is the simulator reading back the file Inkbed generated.
 
-Everything above is the app agreeing with itself: its own checks, its own simulator. No A1 has run one of these files, so the first-run guide asks for a dry run with no pen and a placement test before any real drawing.
-
-The open question is what the A1 does with the head during an `M400 U1` pause. If it holds still, the Resume button could become the default and the minute-long timed stops could go.
+The first-run guide includes a dry run without the pen and a placement test. I also want to check whether the head stays in place while it waits for me to press Resume before I make that the default.

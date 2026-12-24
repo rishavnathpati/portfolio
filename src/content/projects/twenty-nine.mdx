@@ -1,6 +1,6 @@
 ---
 title: "Twenty Nine"
-summary: "A browser practice table for the card game 29, where you and a bot partner play two bots while a coach pauses on clear mistakes and explains them."
+summary: "I wanted to practise 29 between games with my friends. Now I can play with three bots and ask a coach if I should’ve made that bid."
 year: 2026
 group: "Apps and tools"
 kind: "Web app"
@@ -11,53 +11,54 @@ image: "/images/twenty-nine/cover.jpg"
 imageAlt: "Four fans of face-down cards surround one card of each suit on a square table, with a white heart on the blue card."
 ---
 
-If a card-game coach stops me every time my move differs from the one it likes, I'll learn to click Continue without reading. If it stays silent through a bid of 28 on two diamonds and two hearts, it isn't coaching. It has to tell those apart without seeing the three hands I can't see.
+I bid 28 with the king and ten of diamonds, the eight of hearts and the queen of hearts. The table paused. My coach suggested 16, which had worked out better across the hands the other three players *could* have been holding.
 
-I wanted somewhere to practice 29 before my weekly games with friends, on a laptop or a phone. What I built is a browser table where I play with one bot partner against two bot opponents, while a coach pauses on clear mistakes and otherwise waits to be asked. I built it with AI coding agents.
+I built this browser version of 29 with AI coding agents so I could practise on my laptop or phone before our weekly games. I play with a bot partner against two other bots. I can ask the coach about any decision, but if it's going to interrupt a hand on its own, I'd like a good reason to click Continue.
 
-<Figure src="/images/twenty-nine/coach-pause.jpg" alt="The carrom-board table paused after a bid of 28 on the king and ten of diamonds and the eight and queen of hearts. The coach panel says Bid 16 scored better across possible hands, and the bar under the board reads A useful moment to pause, with a Continue button." caption="An overbid of 28 pauses the table. The coach names the bid that did better across possible deals and says nothing about where any hidden card is." />
+<Figure src="/images/twenty-nine/coach-pause.jpg" alt="The carrom-board table paused after a bid of 28 on the king and ten of diamonds and the eight and queen of hearts. The coach panel says Bid 16 scored better across possible hands, and the bar under the board reads A useful moment to pause, with a Continue button." caption="Here's the hand I bid 28 on. I can read why the coach prefers 16 and then carry on playing." />
 
-## The coach can't look at the other hands
+## What the coach knows about my partner
 
-I could grade a move by taking the real deal, which the server holds, and playing each option out. That grades me on information I didn't have: if my partner happens to hold the jack of trumps, the coach would favor a play that only works because of it. So nothing outside the server's game state ever sees a hidden card: not the bots, the evaluator, the browser, or the tutor.
+The server knows where the jack of trumps is. If my partner happens to hold it, a risky play might work out beautifully. That still leaves me with the question I actually had at the table. Was it a sensible play with the cards I could see?
 
-The evaluator gets my hand and the public history and builds deals that fit them. Every player has the right number of cards. A player who failed to follow a suit holds none of it. A player who declared the trump pair still holds whichever of the king and queen they haven't played. Each deal that fits those facts should be equally likely, which is tricky because one player's void pushes cards into everyone else's hand. The sampler counts how many complete deals each split of a suit leads to and picks splits in proportion. Rejection is the other fair method (deal at random, throw away deals that break a fact), but in the tightest of 200 positions with a known void that I tried, it kept 1 deal in 200.
+The server keeps each player's hidden cards private. The bots, browser, coach and the code that compares moves only get the information available to them. For my move, that means my hand and what's happened in public. If someone couldn't follow suit, I know they have none of that suit left. If they declared the king and queen of trumps, I know they still have whichever of the two they haven't played.
 
-I checked the counting on 28 positions halfway through a hand where nobody else had declared the trump pair, each small enough to list every possible deal (10 to 34,650 deals), and drew 40,000 deals from the sampler for each. Every card's chance of sitting in each hand came out within 0.01 of the exact figure. That check doesn't cover the pair rule.
+I use those facts to generate possible deals, keeping the right number of cards in each hand. I wanted every deal that fits to be equally likely. One way is to deal at random and discard anything impossible. I tried that on 200 positions where someone was out of a suit. In the tightest one, I could keep only 1 deal in 200. Instead, the code counts how many complete deals are possible for each way of splitting a suit, then picks each split in proportion to that count.
 
-The sampler ignores the bidding. Unknown trump gets a uniform guess, and a player who bid 20 is dealt cards as if they had bid nothing, because I have no data to turn bids into probabilities.
+I checked this on 28 positions halfway through a hand, small enough that I could list every possible deal. There were between 10 and 34,650 deals per position. After drawing 40,000 samples from each, the chance of finding each card in each hand was within one percentage point of the exact answer. Nobody else had declared the trump pair in those positions, so that part still needs a check.
 
-## Most different moves aren't mistakes
+The coach also ignores what people bid. I don't have data to say how much more likely someone who bid 20 is to hold a particular card. For now they get the same possible hands as someone who never bid, and the coach guesses an unknown trump suit with equal odds.
 
-For each legal move, the evaluator plays the hand out on 160 sampled deals, with the bots playing every seat including mine, and counts how often my side reaches its goal: making the contract, or setting it. I measured what interrupting whenever my move isn't the top scorer would do, on 150 of my decisions taken from hands the bots played out. In 84 of them, the move the bot itself chose wasn't the top scorer. A fresh set of samples changed the top move in 40 of the 150. Many of those differences are ties and noise.
+## When I'd actually want it to pause
 
-The rule I use instead needs at least 64 samples, a success-rate gap of at least 0.10 between the top move and mine, and a 95% interval for that gap that excludes zero. The interval is narrow enough to use because the comparison is paired: every candidate is played out on the same deals, so the luck of the deal lands on both sides of each difference and cancels. On the same decisions, an unpaired interval came out 1.4 times as wide at the median, which would take about twice the samples to match. The 160 samples fit the 750 ms budget for a move check: on my MacBook, decisions other than card plays took a median of 298 ms (424 ms at most) and card plays 57 ms. If too few samples finish in time, the coach can't interrupt.
+For each move I could make, I have bots finish the hand from all four seats on the same 160 possible deals. I count how often my side makes its contract or stops the other side making theirs.
 
-With that rule, the coach would have stopped me on 10 of the 150 bot-style moves and on 44 of 150 random legal moves.
+I tried this on 150 decisions from games played by bots. The coach preferred a different move from the one the bot played 84 times. When I drew fresh deals, even the coach changed its top pick on 40 of the 150 decisions. I'd be clicking Continue quite a lot if every disagreement paused the game.
 
-The gap is measured on success rate, while the recommendation maximizes payoff weighted by the stake, so a poor double can earn a suggestion but never a pause. And every estimate is made against the bots, not my friends.
+I settled on three conditions for a pause. At least 64 deals have to finish, and the better move has to succeed at least 10 percentage points more often. I also calculate a 95% confidence interval for that difference. If the interval includes zero, the game carries on.
 
-<Figure src="/images/twenty-nine/hand-review.jpg" alt="The Hand review page. Decisions to revisit start with Bid 28. The right side shows the four cards held at that moment, the known facts, a recommendation of Bid 16, and the line The recommendation is an estimate across possible hidden hands, not a guarantee." caption="The review shows only what I knew before the bid, and the line under the recommendation says how far to trust it." />
+Trying the moves on the same deals helps here. If my partner gets a great hand, both moves get the benefit of it. When I ignored that pairing, the interval was 1.4 times as wide at the median. It would take roughly twice as many samples to get the same precision.
 
-## Close calls don't hold up
+I give the coach 750 ms to check a move. On my MacBook the 160 deals took a median of 57 ms for a card play. Other decisions took 298 ms at the median and 424 ms at most. If the coach runs out of time before it has enough samples, play continues.
 
-Flags near the threshold aren't stable. The evaluator picks the top move from the same samples it then uses to test my move, so the top move's score is a little lucky by construction. I reran every flagged decision with fresh samples, keeping the same pair of moves:
+With those conditions, the coach paused on 10 of the 150 bot decisions. When I picked a legal move at random, it paused on 44 out of 150. The advice accounts for how much is at stake, but a pause depends on the chance of winning the hand. That means the coach can suggest a better move after a poor double without interrupting play. And of course all of these estimates are against my bots. My friends might play those hands differently.
 
-```text
-bot-style moves:  10 flagged, mean gap 0.130 -> 0.094 on fresh samples, 6 now under 0.10
-random moves:     44 flagged, mean gap 0.279 -> 0.259 on fresh samples, 12 now under 0.10
-```
+<Figure src="/images/twenty-nine/hand-review.jpg" alt="The Hand review page. Decisions to revisit start with Bid 28. The right side shows the four cards held at that moment, the known facts, a recommendation of Bid 16, and the line The recommendation is an estimate across possible hidden hands, not a guarantee." caption="After the hand I can go back to that bid of 28 and see what the coach knew when it suggested 16." />
 
-Large gaps hold up. Borderline flags are close to a coin toss. The random seed comes from the position, so nothing flickers on screen. What I get instead is an interruption that a second batch of samples wouldn't have made. Confirming each flag with an independent batch before pausing would fix it. I haven't added that.
+## I tried the close calls again
 
-## A real ace looked invented
+There's a catch to picking the best move and measuring its lead on the same deals. A move can come out on top partly because those particular deals suited it. I took every decision that triggered a pause and compared the same two moves on fresh deals.
 
-Coaching text can come from Gemini when a key is set. Its reply comes back as structured fields beside the prose. It has to cite the engine's numbered facts, a move it lists must be the engine's, and every card it lists has to appear in the hand, the public history or the facts it cited. The prose is bound only by the instructions that tell it to list every card it mentions. A reply that fails those checks is dropped for the built-in text.
+For the 10 bot decisions, the average lead went from 13 to 9.4 percentage points. Six dropped below my 10-point cutoff. For the 44 random moves, the average went from 27.9 to 25.9 points, and 12 dropped below the cutoff.
 
-The engine writes ranks short, as in "A of hearts". A reply that listed "Ace of Hearts" failed the card check and was dropped, even when the ace was real. The check now maps those long rank names down to the short form before comparing. Generation also runs with low reasoning and a 4,000-token ceiling so hidden reasoning is less likely to cut the JSON short, and if the call to the primary model errors, the request retries once on a backup model. On 27 October 2026 a live connection check passed, and the coach answers from that session came from the backup after the primary returned overload errors. Every screenshot here uses the built-in coaching.
+The bigger gaps mostly held up. The ones near the cutoff could go either way. Each position uses a fixed random seed, so revisiting it gives me the same advice. Checking with another 160 deals before each pause could filter out some of these interruptions. I haven't added that check, and I don't yet know how many genuine mistakes it would let through.
 
-## Only tried on my laptop so far
+## Why the coach rejected an ace of hearts
 
-It's a single-user prototype that runs on my laptop. I've tried the phone layout only in browser emulation, never on a physical phone or with a screen reader.
+The coach has built-in explanations. If I set a Gemini API key, Gemini can write them too. Alongside its explanation, it has to return the numbers of the engine facts it used and list any moves or cards it mentions. I check the moves against the engine's and the cards against my hand, the public history and the cited facts. If a check fails, I show the built-in text. For the prose itself, I'm relying on Gemini to follow the instruction to list every card it mentions.
 
-What I don't know is how much a second look is worth. Confirming flags would cost another 160 samples only when a flag fires, and I can't say yet how many real mistakes it would let through along with the noise.
+One perfectly good reply listed "Ace of Hearts". The engine had written "A of hearts", so the check threw the reply away. I now shorten rank names before comparing them.
+
+I use the model's low reasoning setting and a 4,000-token limit to reduce the chance that it runs out of room halfway through its structured reply. If the primary model returns an error, I retry once on a backup. I checked the live connection on 27 October 2026. The primary was overloaded, and the backup answered the coaching questions that session. The screenshots here all use the built-in text.
+
+I've run this as a single-user prototype on my laptop. I've tried the phone layout in browser emulation. A physical phone and a screen reader are still untested.

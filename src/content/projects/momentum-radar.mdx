@@ -1,6 +1,6 @@
 ---
 title: "Momentum Radar"
-summary: "A backtesting lab for Indian stocks, built to find out whether ₹1 lakh and 20 minutes a day could beat an index fund. The one rule that reached the last test gained 35.45% in simulation and still lost to its benchmark."
+summary: "If I had ₹1 lakh and 10 to 20 minutes a day, could I do better than an index fund? I built a simulator for Indian stocks to find out."
 year: 2026
 group: "Apps and tools"
 kind: "Research lab"
@@ -11,53 +11,103 @@ image: "/images/momentum-radar/cover.jpg"
 imageAlt: "A hand draws back from a filing drawer held shut by a blue padlock, next to a stack of paper ledgers."
 ---
 
-The last rule standing in my backtesting lab turned ₹1,00,000 of simulated money into ₹1,35,453.55 between March 2022 and December 2023, a gain of 35.45%. Over the same 433 trading sessions, a simulated portfolio that put equal amounts into every eligible stock gained 49.54%. The rule failed a condition fixed before it ran, and the years of data held back for a final check were never opened.
+I started with ₹1,00,000 and ended up with ₹1,35,453.55.
 
-Momentum Radar was my attempt to answer a question for myself: could a beginner in India with ₹1 lakh and 10 to 20 minutes a trading day do better than an index fund, at comparable risk, after costs? It's a local Python research system for stocks on the National Stock Exchange (NSE). It has a daily price history rebuilt from the exchange's own files back to 2005, a simulator that trades whole shares with modelled fees, taxes and slippage, a SQLite register that keeps every experiment including the failures, and a React dashboard for following the work. I set the question and the limits. I built it with AI coding agents, which wrote and reviewed the code and ran the experiments between late November and mid-December 2026. No real money was traded. Every rupee on this page is simulated.
+That's a 35.45% return between March 2022 and December 2023. The Nifty 500 price index went up by 26.61% over the same period.
 
-## The last years are locked in code
+So this worked, right?
 
-The easy way to fool yourself with a backtest is to try a rule on all of history, adjust it, and try again. After ten versions the rule fits the past and nothing else. So time was split before any rule ran. Rules were designed on 2011 to 2017, replayed with frozen settings on 2018 to 2021, and validated on 2022 to 2023. Everything from 1 January 2024 is sealed for one independent check at the very end.
+There was one more thing I wanted to check. I was going through a list of 500 stocks every month to pick 15 of them. What if I just split the money equally across the entire list?
 
-The seal had to hold even when a result looked exciting, so it lives in the data layer. The loaders that strategy research goes through clamp their end date to 31 December 2023, and evaluating a strategy past that date raises an error unless the lock is lifted on purpose. Checks on the quality of the data itself are exempt. Each stage also has pass conditions written down before it runs, and the program stops at the first one that fails without computing the next.
+That came to 49.54%.
 
-The same care applied to which stocks a rule could pick. Starting from today's liquid stocks quietly removes every company that later collapsed, merged or stopped trading, and a backtest over the survivors looks better than anything an investor could have done at the time. This is survivorship bias. The lab rebuilds its stock list every month from what the exchange published then: the 500 shares with the highest median traded value over the previous 126 sessions, with at least 60 sessions of actual trading and a closing price of at least ₹10, effective from the next session. Adjusted prices cover 99.955% of member-days. Of the 54 stocks that stopped trading while they were on the list between 2011 and 2023, though, 27 have no known outcome, so the bias is smaller and some of it is still there.
+All of this was in a simulation. I didn't put any real money into it.
 
-## One rule in twelve reached validation
+## How many orders can I actually place in 20 minutes?
 
-Twelve rules reached the 2018 to 2021 replay. Most were versions of momentum, which buys the stocks that rose most over roughly the past year, in some versions leaving out the latest months, or a near-high rule that holds the 15 stocks closest to their 52-week high, each with or without a filter. One went through: the near-high rule, rebalanced monthly, skipping any purchase or partial sale worth less than ₹3,000. A full exit was always allowed.
+I wanted to see if someone starting out in India could beat an index fund after costs, taking roughly the same amount of risk. I also wanted to be able to do it myself in 10 to 20 minutes on a trading day.
 
-That minimum came from my time limit. In the development years the plain near-high rule averaged 11.56 orders at each monthly reshuffle, too many to type in by hand in 20 minutes. With the minimum it averaged 5.44.
+One of the rules was fairly simple. Every month, pick the 15 stocks closest to their highest price in the last 52 weeks.
 
-The pass was narrow. The replay required a Sharpe ratio of at least 0.5. The Sharpe ratio is the average daily return above Treasury bills divided by how much that return swings from day to day, scaled to a year, so higher means more return for each unit of bumpiness. The rule had 0.564. It lost 15.09% in 2018 and needed each of the other three years to qualify. When the replay skipped one scheduled rebalance in five, its Sharpe dropped below 0.5 in three of the five possible schedules, and the reviewer judged the pass to be within the noise of the test. It had also finished behind both broad index funds over those four years. A recommendation required beating them in both periods, so before validation began, the best this rule could become was a paper challenger.
+In the years I used to develop it, that worked out to 11.56 orders on average every time I changed the portfolio. I didn't want to spend most of my 20 minutes placing a bunch of small orders just to get the amounts exactly right.
 
-## In simulation it beat the index and lost to holding everything
+So I skipped purchases and partial sales below ₹3,000. If I needed to sell everything I held in a stock, I could still do that. The average came down to 5.44 orders. On the busiest day I still had 12.
 
-Validation had four conditions on the scored dates, and all four had to pass. "Stressed costs" means 1.5 times the modelled spread, slippage and market impact.
+I set the question and the limits for the project. From late November to mid-December 2026 I worked with AI coding agents that wrote and reviewed the code and ran the experiments. We used Python, rebuilt the daily prices from the National Stock Exchange's own files going back to 2005, and simulated buying whole shares with fees, taxes and an allowance for the price moving while an order went through.
 
-| Condition, 2 March 2022 to 1 December 2023 | Required | Simulated result |
+I could follow the experiments on a React dashboard. We kept all of them in SQLite, including the ones that failed.
+
+## Which 500 stocks?
+
+Say I pick the 500 most actively traded stocks today and check how much money I would've made buying them in 2011. I've already managed to avoid quite a few companies that shut down, merged or stopped trading in between.
+
+I wouldn't have known which ones to avoid in 2011.
+
+So we rebuilt the list every month using the data available then. We looked at the previous 126 trading sessions, kept stocks that had traded on at least 60 of them and closed at ₹10 or more, and picked the top 500 by median daily traded value. The list took effect the next session.
+
+We had adjusted prices for 99.955% of the days each stock was on the list. But of the 54 stocks that stopped trading while they were on it between 2011 and 2023, we still don't know what happened to 27 of them. So there's still some survivorship bias.
+
+## Why stop at 2023?
+
+If I test a rule on all the data I have, make a small change and run it again, I can keep doing that till I get a result I like. What do I test it on after that?
+
+We used 2011 to 2017 to come up with the rules. Then we froze the settings and tried them on 2018 to 2021. Anything that passed would get another check on 2022 and 2023. I kept everything from 1 January 2024 onwards aside for one final test.
+
+I put that restriction in the code as well. The research code stops loading prices at 31 December 2023. Trying to evaluate a rule beyond that raises an error unless we explicitly unlock it. We can still check the quality of the data.
+
+Twelve rules made it to the 2018 to 2021 test. Most of them either picked stocks that had gone up the most over roughly a year, sometimes leaving out the last few months, or picked stocks near their yearly highs. We tried variations with and without extra filters.
+
+Only the one with the 52-week high and the ₹3,000 minimum made it through.
+
+And even that was close. One of the requirements was a Sharpe ratio of at least 0.5. It measures how much extra return I got over Treasury bills relative to how much that return fluctuated. The original calculation came to 0.564. The rule lost 15.09% in 2018 and needed all three remaining years to qualify.
+
+What if I missed one in every five scheduled updates to the portfolio? Depending on which one I skipped, the score dropped below 0.5 in three of the five cases.
+
+By then it had also finished behind both broad index funds. I'd already decided it had to beat them in both periods before I'd consider switching. At this point I was only checking whether it was worth following on paper.
+
+## How I got to that 35.45%
+
+I had four conditions written down before running the next test. All four had to pass over the same 433 trading sessions, from 2 March 2022 to 1 December 2023.
+
+| What I checked | What I needed | What I got in the simulation |
 |---|---|---|
-| Average simulated profit per trade at stressed costs | Above ₹0 | ₹516.56, passed |
-| Sharpe ratio at normal costs | At least 0.4 | 0.838, passed |
-| Return above the Nifty 500 price index | Above 0 points | +8.84 (35.45% against 26.61%), passed |
-| Return above the equal-weight portfolio | Above 0 points | −14.09 (35.45% against 49.54%), failed |
+| Average profit per trade with higher costs | Above ₹0 | ₹516.56 |
+| Sharpe ratio at normal costs | At least 0.4 | 0.838 |
+| Did I beat the Nifty 500 price index? | A positive difference | Yes, by 8.84 percentage points |
+| Did I beat the same list split equally? | A positive difference | No, I was 14.09 percentage points behind |
 
-The last row is the one that tests stock picking. The equal-weight portfolio holds equal amounts of every stock on the same monthly list, traded through the same simulator, with no choice at all. The whole list beat the index by more than the rule did. Over those two years, picking 15 names near their highs from that list did worse than taking all of them.
+For the first row I multiplied the spread, slippage and market impact by 1.5. For the last row I used the same monthly list and the same simulator. Just getting that list of stocks had already done better than the index. Picking 15 out of it had made the result worse.
 
-Once that condition failed, the program stopped. It never computed the next one, a significance check that corrects for how many rules had been tried, and the sealed years stayed sealed. Even a pass there would only have made the rule eligible for the sealed check.
+The code stopped there. We never ran the next check, which would've accounted for how many different rules we'd tried. We never got to the data from 2024 onwards either.
 
-## The benchmark needed the same audit
+## I counted some of the dividends twice
 
-The lab also compared the rule with three modelled index funds, Nifty 50, Nifty 500 and Nifty200 Momentum 30, with dividends reinvested, today's fees and several personal tax cases. Those margins were thin, so a small error in the comparison could flip a verdict, and one did.
+Comparing against the price index is one thing. If I'd bought an index fund, what would've been left in my account after dividends, fees and taxes?
 
-The simulated account was never paid dividends directly. A cash dividend reached it only through the price adjustment, in two cases. When the dividends on one ex-date added up to at least 5% of the stock's previous close, all of it was credited to the holding. When part of a smaller dividend was announced as special, that part was. The fund comparison then added the index's full estimated dividend yield to the rule on top, which counted those credits twice. In the validation account they came to ₹1,153.50.
+We modelled three funds, the Nifty 50, Nifty 500 and Nifty200 Momentum 30, with dividends reinvested, today's fees and a few different tax scenarios.
 
-Against the momentum fund, with the double count, the rule had been ahead by ₹4,330.77 before tax, ahead by ₹660.82 in one deciding after-tax case and behind in the other. Counting each dividend once, it was still ahead by ₹3,160.27 before tax and behind in both deciding after-tax cases, by ₹4,819.48 and ₹514.02. The correction kept the original tax charges. Recomputing them could give back about ₹240 at most, less than the smaller gap. The verdict went from inconclusive to does not beat passive. The original verdict stays in the record with a dated correction beside it, so both can be read. The same correction moved every 2018 to 2021 fund comparison against the rule and took its replay Sharpe from 0.564 to an estimated 0.533 to 0.541, still above the bar with about half the margin.
+The simulation didn't pay dividends into my account as cash. So we used the index's dividend yield as an estimate for the stocks I held.
 
-Against the two broad funds the answers split. The rule finished ahead of the Nifty 50 fund in every deciding case, and ahead of the Nifty 500 fund in one deciding tax case and behind in the other, which leaves the broad-fund comparison inconclusive.
+What we missed was that some dividends were already included in the adjusted prices. If the dividends on a single ex-date added up to at least 5% of the previous closing price, the full amount was included. For smaller dividends, any part marked as special was included as well.
 
-## The sealed years are still sealed
+In that ₹1 lakh account we'd counted ₹1,153.50 twice.
 
-No rule qualified to replace an index fund. After the research closed I still wanted something small I could read in the evening, so the lab got a separate paper ideas book with a new rule that has no backtest behind it. It records each idea before the next open and marks it against the exchange's next files. It reads recent prices to form each idea, and no rule is scored on the sealed years. In its first week it issued six ideas, bought five on paper and closed one at its stop for a paper loss of ₹949.09. One week and one closed idea say nothing about whether that rule works.
+Against the momentum fund, I originally had ₹4,330.77 more before tax. After tax I was ahead by ₹660.82 in one of the two deciding cases and behind in the other.
 
-The dividend credit for the funds is the index's yield, used as a stand-in. The rule's own ordinary dividends were never measured, and it held some high-yield stocks, so its true figure could be higher. The years from 2024 on are still sealed, so I don't know how the finalist would have done on them.
+Once we corrected it, I was still ahead by ₹3,160.27 before tax. But after tax I was behind by ₹4,819.48 in one case and ₹514.02 in the other. We kept the original tax charges. Recalculating them could've given me back about ₹240 at most.
+
+That changed the answer for the momentum fund. I was behind in both cases. We kept the original result and added a dated correction next to it.
+
+The same correction reduced the earlier 0.564 Sharpe ratio to an estimated 0.533 to 0.541. It also made every fund comparison for 2018 to 2021 worse. For 2022 to 2023 I was still ahead of the Nifty 50 fund in every deciding case. With the Nifty 500 fund it depended on the tax scenario.
+
+I still don't know the actual ordinary dividends for the stocks I picked. Some of them paid fairly high dividends, so using the index yield may have underestimated what I would've received.
+
+## What I ended up using
+
+None of the rules gave me a good enough reason to replace an index fund.
+
+I did still want something I could open in the evening and check in a few minutes. So after we closed the research, we added a separate section for paper trades. It saves each idea before the market opens and checks what happened once the exchange publishes the next set of files.
+
+That uses recent prices and a different rule I haven't backtested. In the first week it came up with six ideas, bought five on paper and closed one at a loss of ₹949.09 when it hit its stop.
+
+That's one closed trade. I can't tell you much about the rule from that. And I still don't know how the rule that picked those 15 stocks would've done from 2024 onwards.

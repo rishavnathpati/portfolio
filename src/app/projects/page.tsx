@@ -1,12 +1,14 @@
+import Link from 'next/link';
 import { ProjectIndex } from '@/components/Listing';
 import { PageIntro, Section } from '@/components/Section';
 import { pageMetadata } from '@/lib/config/metadata';
 import { getProjects } from '@/lib/content';
 
-const description =
-  'Things I have built: my own apps and tools, work on conversational AI and XR, games, and machine learning.';
-
-export const metadata = pageMetadata('Projects', description, '/projects');
+export const metadata = pageMetadata(
+  'Projects',
+  "These are the games and apps I've made for myself, my experiments with machine learning and my work on Convai's Unity SDK.",
+  '/projects',
+);
 
 // The order the groups appear in. A group not listed here is added at the end.
 const groupOrder = [
@@ -33,10 +35,20 @@ export default function ProjectsPage() {
           ['Groups', groups.length],
         ]}
       >
-        <p className="lede">{description}</p>
+        <p className="lede">
+          I made{' '}
+          <Link href="/projects/itch-io-collection" className="link">
+            Wordly
+          </Link>{' '}
+          in a day and put it on itch.io. I started{' '}
+          <Link href="/projects/firebell-bay-rescue" className="link">
+            Firebell Bay Rescue
+          </Link>{' '}
+          at a game jam and came back to it almost two years later.
+        </p>
         <p className="body">
-          The 2026 apps and tools are personal prototypes. I built them with AI coding agents, and each
-          write-up says what works and what is still untested.
+          I’ve also included the apps I built for myself and my work on Convai’s Unity SDK. In the write-ups
+          I’ve mentioned where I used AI coding agents and what I’ve tested so far.
         </p>
       </PageIntro>
 
