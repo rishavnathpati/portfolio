@@ -1,4 +1,5 @@
 import { isValidElement, type ComponentProps, type ReactNode } from 'react';
+import { CorridorDemo } from './CorridorDemo';
 import { imageDimensions } from '@/lib/content';
 import Image from 'next/image';
 import { MDXRemote } from 'next-mdx-remote/rsc';
@@ -101,7 +102,7 @@ export function Mdx({ source }: { source: string }) {
   return (
     <MDXRemote
       source={source}
-      components={{ Figure, Note, Step, Steps, Shots, img: Img, h2: H2 }}
+      components={{ CorridorDemo, Figure, Note, Step, Steps, Shots, img: Img, h2: H2 }}
       options={{
         mdxOptions: {
           remarkPlugins: [remarkGfm],
