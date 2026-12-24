@@ -1,54 +1,74 @@
-// Freelance offering, shown on the /hire page and summarized on the home page.
-
+// The home page and the freelance page share the same examples.
 export const services: { title: string; description: string }[] = [
   {
-    title: 'Unity architecture',
-    description: 'Reusable state machines, editor tooling, debugging aids, and memory and frame-time optimization.',
+    title: 'Unity projects',
+    description:
+      'If adding a new character means changing half the scripts in your scene, I can help you untangle that code and make the next one easier to add.',
   },
   {
-    title: 'AI and voice pipelines',
-    description: 'LLM integration, reactive NPC behavior, and real-time speech-to-action systems inside Unity.',
+    title: 'Characters you can talk to',
+    description:
+      'I can connect a language model to your game and get a character to listen, reply and act on what the player says.',
   },
   {
-    title: 'Networking',
-    description: 'gRPC streaming between a Unity client and backend services.',
+    title: 'Real-time audio and networking',
+    description:
+      "I connect Unity to services over gRPC and WebRTC. If there's a long pause between you asking a question and the character replying, I can help find out where that time goes.",
   },
   {
-    title: 'XR',
-    description: '6DOF interaction and XR flows for Meta Quest.',
+    title: 'VR on Quest',
+    description:
+      'I build interactions around how you move, where you look and what you reach for. I also check how well the scene runs on the headset.',
   },
   {
-    title: 'SDKs and tooling',
-    description: 'Abstraction layers and developer-facing API design.',
+    title: 'SDKs and editor tools',
+    description:
+      'I design APIs for developers and build tools in the Unity Editor so the rest of the team can set things up and try them out without editing scripts.',
   },
 ];
 
 export const steps: { title: string; description: string }[] = [
-  { title: 'Scope', description: 'We agree on what the system has to do and on its performance targets.' },
-  { title: 'Plan', description: 'I send a technical plan with a timeline.' },
-  { title: 'Vertical slice', description: 'I build a thin slice first to prove the core logic before I build the rest.' },
   {
-    title: 'Delivery',
+    title: 'Show me what you have',
     description:
-      'You get regular builds to review. At the end you get the source and documentation, and I support the launch.',
+      "A short recording is useful if you already have a build. If it's still an idea, tell me what you'd like someone to be able to do.",
+  },
+  {
+    title: 'Agree on the scope',
+    description:
+      "We decide what needs to work, which devices to support and how fast it needs to run. I'll send you a technical plan and a timeline.",
+  },
+  {
+    title: 'Try it early',
+    description:
+      "I get one complete interaction working first. For a voice project, that could be a conversation with one character that you can interrupt halfway through.",
+  },
+  {
+    title: 'Get it ready to ship',
+    description:
+      "I'll send you builds as I go so you can try the changes. You get the source code and documentation, and I help with the launch.",
   },
 ];
 
 export const faqs: { question: string; answer: string }[] = [
   {
-    question: 'Can you work in an existing codebase?',
-    answer: 'Yes. I refactor legacy systems and add new ones alongside them.',
+    question: 'Can you work on a Unity project we already have?',
+    answer:
+      "Yes. I can add a feature to your existing project or work on a part of it that's getting difficult to change.",
   },
   {
-    question: 'Do you integrate AI and voice?',
-    answer: 'Yes: LLM integration, state-driven NPCs, and two-way text and speech in Unity.',
+    question: 'We already have a chatbot. Can you bring it into Unity?',
+    answer:
+      "Yes. I'd start with how you send and receive messages today. We can use that for text chat, add two-way voice and connect the replies to actions in the scene.",
   },
   {
-    question: 'Do you do performance work?',
-    answer: 'Yes: CPU and GPU profiling, draw-call reduction, GC allocation audits, and frame-time stabilization.',
+    question: 'It runs fine in the Editor but slows down on the device. Can you help?',
+    answer:
+      "Yes. I'd profile a build on the device first. That tells us whether to look at the scripts, the number of things we're drawing each frame or how often Unity has to clean up unused memory.",
   },
   {
-    question: 'Is documentation included?',
-    answer: 'Yes: architecture notes, commented source, and an integration guide.',
+    question: 'Will you document how it works?',
+    answer:
+      "You'll get the source code with comments, notes on how the pieces fit together and a guide to setting it up in your own project.",
   },
 ];

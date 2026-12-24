@@ -1,7 +1,9 @@
 export const site = {
   name: 'Rishav Nath Pati',
-  role: 'Software engineer, Unity and real-time interaction',
-  focus: 'Voice, embodiment, XR',
+  role: 'Software engineer at Convai',
+  focus: 'Unity, voice and VR',
+  blogDescription:
+    "I'm making a firefighter game for Android. I also write about talking characters in Unity and the things I end up trying on my phone.",
   email: 'patirishavnath@gmail.com',
   location: 'India',
   // The home page shows the current time in this zone, and the offset when it cannot.

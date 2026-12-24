@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import Image, { getImageProps } from 'next/image';
 import Link from 'next/link';
-import type { Post, Project } from '@/lib/content';
+import { imageDimensions, type Post, type Project } from '@/lib/content';
 import { formatDate } from '@/lib/formatters';
 
 // The lists of the site: index rows that share one set of columns, and illustrated cards.
@@ -109,7 +109,7 @@ export function TimeIndex({
   );
 }
 
-// A card with a cover drawing above its title. Place cards inside <div className="plates">.
+// A card with a cover image above its title. Place cards inside <div className="plates">.
 export function Plate({
   href,
   image,
@@ -135,11 +135,9 @@ export function Plate({
           <Image
             src={image}
             alt={imageAlt ?? ''}
-            width={1536}
-            height={1024}
+            {...imageDimensions(image)}
             priority={priority}
             sizes="(min-width: 56rem) 40vw, (min-width: 40rem) 50vw, 100vw"
-            className="ink"
           />
         </div>
       )}

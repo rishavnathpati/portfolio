@@ -1,18 +1,18 @@
 export const skillGroups: { title: string; skills: string[] }[] = [
   {
-    title: 'Core',
-    skills: ['Unity (3D, 2D, AR, VR)', 'C#', 'Java', 'Design patterns', 'Software architecture', 'Git'],
+    title: 'Games and software',
+    skills: ['Unity (2D and 3D)', 'C#', 'Java', 'Software architecture and design patterns', 'Git'],
   },
   {
-    title: 'XR and conversational AI',
-    skills: ['AR Foundation', 'XR Interaction Toolkit', 'Conversational AI', 'gRPC'],
+    title: 'Voice, AR and VR',
+    skills: ['Conversational AI', 'WebRTC and gRPC', 'AR Foundation', 'XR Interaction Toolkit', 'Meta Quest'],
   },
   {
-    title: 'Data and AI',
-    skills: ['Python', 'Machine learning and deep learning', 'TensorFlow', 'OpenCV'],
+    title: 'Machine learning',
+    skills: ['Python', 'Computer vision', 'Deep learning', 'TensorFlow', 'OpenCV'],
   },
   {
-    title: 'Web',
-    skills: ['React', 'Next.js', 'Node.js', 'HTML and CSS', 'Tailwind'],
+    title: 'Web apps',
+    skills: ['React', 'Next.js', 'Node.js', 'HTML and CSS', 'Tailwind CSS'],
   },
 ];

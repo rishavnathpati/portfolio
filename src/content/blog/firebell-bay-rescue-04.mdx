@@ -1,0 +1,91 @@
+---
+title: "Firebell Bay Rescue #4: What happens to the people you rescue?"
+date: "2026-12-24"
+series: "firebell-bay-rescue"
+part: 4
+excerpt: "I went back to the first design document for the game. Under things I wasn't going to add to version 1.0, I'd written “A story.”"
+image: "/images/firebell-bay-rescue/engine-27.webp"
+imageAlt: "Engine 27 drives between the striped awnings of Market Stalls, with pedestrians on either side of the road."
+---
+
+There are two empty seats at the Supper Club.
+
+Nina was expecting the two people delivering lanterns for the festival. They were supposed to be there by now. When you get to the Parcel Office, you find out where they were.
+
+<Figure src="/images/firebell-bay-rescue/couriers.webp" alt="Two couriers in purple uniforms follow the firefighter towards Engine 27 outside the Parcel Office. Sal says they had lanterns to deliver when the lights went out." caption="Both couriers can walk. Here I'm bringing them out together." />
+
+One of them is Sal. If you get him out, he has a small tip for you the next time you go to Canal Court.
+
+> Look for the blue shutters beside the courtyard.
+
+I could've put an arrow on the screen pointing you towards those shutters. I quite like the fact that someone you helped earlier can just tell you about them.
+
+## I didn't want to keep adding people to a building
+
+The first version of the career went from two people in the first call to eight in the last one.
+
+I could keep increasing that number. But once you've figured out the way back to the engine, how interesting is it to walk down the same corridor again?
+
+I actually ended up reducing the number of people in The Warehouse from eight to five. In the old version you had to carry four of them out one at a time. Now only one needs carrying.
+
+Also, if I'm going to give someone a name and have you get to know them, I don't want to keep putting the same person back in a burning building every other day.
+
+So I went back to something we'd written down during the game jam. Someone you rescue can give you information that helps you find someone else.
+
+I ended up using it across different calls.
+
+## Why the blue shutters?
+
+On Lantern Night, there's someone in a kitchen at Canal Court who can walk, but they're slow and have very little health left.
+
+The shortest route back takes you through two smoky rooms with jammed doors. You can take a longer route through the hall. Or you can go through the gap beside those blue shutters.
+
+<Figure src="/images/firebell-bay-rescue/blue-shutters.webp" alt="The firefighter shines a torch through a passage between two blue shutters while a resident follows. The air indicator reads Fresh." caption="Here are the shutters Sal was talking about. The opening was there even before he told you about it." />
+
+I have an automated test that walks the same person out all three ways.
+
+On the direct route, a two-second delay in the smoky flat is enough for the backup crew to have to take over. The firefighter still has plenty of health left. It's the person following you who's in trouble.
+
+The other two routes both avoid the toxic air. Going through the shutters saves at least four seconds over the longer detour. In one test the person still makes it out after waiting an extra 20 seconds on the way.
+
+You can find the gap yourself even if you've never met Sal. But if you've met him, you know what to look for.
+
+And when you get back to the festival, you can see the two couriers at the table Nina had kept for them.
+
+## What comes after The Warehouse?
+
+The original 12 calls are still there. They're your first tour. After that there are 36 story calls and 12 optional ones, taking the total to 60 addresses across six districts.
+
+There's a festival coming up and the power keeps going out across town. It starts with the lights dipping on Bell Lane and goes all the way to Harbour Blackout.
+
+<Figure src="/images/firebell-bay-rescue/harbour.webp" alt="The district map shows Harbour Blackout as story call 36. The briefing asks whether to open the far exit or take five people back through the main door." caption="The last call has five people to rescue, three of whom need carrying. You can already see the decision about the second exit before you enter the building." />
+
+I also changed the camera and the controls. You now see the rooms at an angle, and the firefighter points the torch in the direction you're walking. Drag the eye on the right to look around. You can turn the camera without suddenly changing the direction you're moving in.
+
+<Figure src="/images/firebell-bay-rescue/pier-cafe.webp" alt="The firefighter carries someone through green smoke between the tables in Pier Cafe. A single movement stick is on the left and a camera control is on the right." caption="Inside Pier Cafe. You can see the tables and the counter, but the rooms I haven't explored yet are still completely black." />
+
+## I also ended up making a driving game
+
+In the earlier build, you'd pick a call and start outside the building. The engine was already parked there waiting for you.
+
+You can now drive Engine 27 through town to get there. The first rescue still starts at the building, and you can skip the drives or turn them off in Settings.
+
+I gave the engine a garage as well. Jo fits the upgrades that open up the roads to the next set of calls. For example, once you've finished Bell Rehearsal and collected enough parts, she can fit the siren so you can head to Market Stalls.
+
+<Figure src="/images/firebell-bay-rescue/garage.webp" alt="Jo stands beside Engine 27 on a lift in the garage after fitting the siren." caption="Jo's review of the new siren is that they'll hear you in the next county." />
+
+You can earn parts doing little jobs around town. There are eight of them at the moment. One of them involves washing mud off a car and tapping out the dents.
+
+<Figure src="/images/firebell-bay-rescue/wash-and-mend.webp" alt="A muddy red car in Wash and Mend with dents circled on the door and wings." caption="Somewhere between making a fire rescue game and getting it onto my phone, I ended up making a car wash." />
+
+## What I've actually played on my phone
+
+On December 23, I installed the new build over the one from the 18th on my OnePlus Nord 6. My coins and stars were still there.
+
+I got 60.1 frames per second over a 40-second sample. The only thing I was playing during that measurement was the quick jobs. I still need to measure a busy rescue, a drive and a longer session on the phone. I also want to see how it runs on a phone with 4 GB of RAM.
+
+I took the screenshots in this post in the Unity Editor using the same game code as the December 23 build. The ones with the on-screen joystick use simulated touch input. The game is still in development.
+
+The part I'm most curious about now is what someone does the first time they get to Canal Court. I know where the shutters are. So does the test that walks straight through them.
+
+I want to see if someone remembers what Sal told them a few calls ago.

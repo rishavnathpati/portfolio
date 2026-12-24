@@ -3,8 +3,8 @@
 import { useEffect, useRef } from 'react';
 import { usePathname } from 'next/navigation';
 
-// A cover drawing that follows the pointer over index rows carrying `data-preview`.
-// It is decoration for mouse users: the same drawing is at the top of the page the row links to.
+// A cover image that follows the pointer over index rows carrying `data-preview`.
+// It is decoration for mouse users: the same image is at the top of the page the row links to.
 export function Preview() {
   const box = useRef<HTMLDivElement>(null);
   const pathname = usePathname();
@@ -47,7 +47,7 @@ export function Preview() {
     <div ref={box} className="preview paper" aria-hidden="true">
       {/* It starts as a one-pixel blank, because an <img> must have a src. */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" alt="" className="ink" />
+      <img src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" alt="" />
     </div>
   );
 }

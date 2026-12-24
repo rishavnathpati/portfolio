@@ -1,33 +1,67 @@
 ---
-title: "When the server picks who speaks next"
+title: "I pressed push-to-talk and everyone else kept talking"
 date: "2026-12-14"
-excerpt: "How Convai's Unity SDK keeps a group of talking characters quiet the moment the player presses push-to-talk, and repairs transcript lines that lost words over a lossy data channel."
+excerpt: "Interrupting one character in Unity worked fine. Then we put a few of them in the same conversation."
 image: "/images/group-conversation-server-picks-the-speaker/cover.jpg"
-imageAlt: "A finger presses one key on a keyboard, and behind it stand three microphones, two covered and the third uncovered and drawn in blue."
+imageAlt: "A finger presses a key in front of three microphones, two covered and one open."
 ---
 
-When I first pressed the talk key in a group room, push-to-talk did what it always did: it silenced the conversation target. The other characters kept speaking over me, and audio that was already queued for the cut-off line could still arrive after the press.
+The first time I tried interrupting a group conversation, the character I was talking to stopped speaking.
 
-Group conversation in Convai's Unity SDK is an opt-in preview that shipped in 5.0.0 in November 2026. Two to four characters talk among themselves while one player overhears them and joins with push-to-talk. It runs on Windows desktop and needs group access enabled on the account. The service decides which character speaks next. I built the core of the Unity side: the session that follows a press, the muting, and the transcript repair. Most of that code was written by AI coding agents that I directed.
+The others continued.
 
-## Pressing talk has to silence everyone
+Now technically push-to-talk was working exactly the way we had implemented it. If I'm talking to one character, why would I want to interrupt another character who's having a conversation somewhere else in the scene?
 
-Ordinary push-to-talk targets one character. It fades that character's voice, may send an interrupt, and leaves everyone else alone. In a group the service owns the floor, so a press that only stops the current target leaves the rest of the room free to keep talking over the player.
+Except now I'm talking to all of them.
 
-The rule I settled on is strict. On press the SDK fades every character's audio within 100 ms and clears queued frames. It also stops lip sync for the line that was cut. Running actions keep going. Speech, emotions and leftover audio from the interrupted line are suppressed. Each character stays muted until a line that began after the press starts for that character, so a late packet from the line that was playing when I pressed can't unmute anyone.
+## Who am I interrupting?
 
-Voice barge-in is off in a group room. Calling `InterruptBot` completes at once as `Refused` with reason `unsupported_in_group_conversation`, and the SDK logs that warning once. An interrupt that reaches only the conversation target would leave the other speakers free, so push-to-talk is the only interrupt a group room accepts.
+In November we released a preview of group conversations in version 5.0.0 of Convai's Unity SDK. You could put two to four characters in a room, listen to them talk to each other and join in whenever you wanted. The preview was for one player on Windows, with group access enabled on the account.
 
-## A character is heard again on its next line
+The server decides who speaks next. So even if Unity knows who's speaking right now, by the time I press the key, the server could have already handed the conversation over to someone else.
 
-Releasing the key doesn't turn anyone back on. A character plays again when its own next line starts, and everyone else stays silent until theirs does.
+<Figure src="/images/group-conversation-server-picks-the-speaker/simulator.png" alt="The Unity group simulator lists Test4 as the current speaker, with separate entries for muted characters and the character the player is looking at." caption="The offline simulator in Unity. Floor shows whose turn it is, and Looking at shows who I'm facing. Both happen to be Test4 here." />
 
-That has a failure mode of its own. If the press never reaches the service, or the answer is lost, or a character simply has no line coming, the mute would last forever. So anyone still muted four seconds after the release is let back in. Whatever was dropped while muted isn't replayed. The characters go quiet for the player, and that slice of audio is gone.
+I worked on the Unity side of this, including what happens when you press the key and how the transcript gets updated. I used AI coding agents for most of the implementation.
 
-## Transcript lines that lost words in the middle
+The first part was fairly straightforward. When I press the key, fade out every character in the group within 100 milliseconds, clear whatever audio is already queued up and stop the lip sync for the interrupted line.
 
-A character's text arrives as small pieces on a WebRTC data channel. When a burst of those messages is lost, the voice still plays from the audio track while the transcript is missing chunks. An early repair used the full text that arrives when a line ends to fix a missing start or a missing end. It did nothing for a hole in the middle. In the case I test with, the line is "I think it's the motor. Ryan, did you hear the pressure alarm?" and the text that arrives is "I think it's Ryan, did you hear alarm?", which stayed wrong even after the full line was known.
+If someone is in the middle of an action, they can continue doing it. I just want them to stop talking.
 
-I widened the repair. When a completed line ends, the SDK compares the reply it has with the line's full text, ignoring formatting and anything in square brackets. Only letters and digits count. If every letter and digit of the reply appears in the full text in order, with more material before, between or after those matches, the transcript entry takes the full text. A line that was cut short and ends in an ellipsis is left alone.
+## What happens when I let go?
 
-The repair needs the completed line, so an entry that lost words stays wrong until the character has finished speaking it. It also covers the transcript only. The live caption stream isn't repaired.
+You'd think we could just unmute everyone.
+
+But say a character was halfway through a sentence when I interrupted them. We've cleared the audio we had on the Unity side. Some of the audio for that same sentence could still be on its way.
+
+If I press and release the key quickly enough, I could end up hearing the last few words of the sentence I'd just interrupted.
+
+So we keep track of this separately for each character. Once a character starts a new line after my key press, we let their audio through again. Until then we ignore any remaining speech and emotion updates from the old line.
+
+There's one small problem with waiting for someone to speak again. They might have absolutely nothing else to say. Or my key press might never have reached the server.
+
+So four seconds after I release the key, we unmute anyone who's still muted. Anything we dropped in those four seconds stays dropped.
+
+In this preview, push-to-talk is the only way to interrupt the group. Calling `InterruptBot` directly returns `Refused` with the reason `unsupported_in_group_conversation`. Voice interruption is disabled as well.
+
+## I could hear the whole sentence. Where did the words go?
+
+Here's one of the lines from the transcript test.
+
+> I think it's the motor. Ryan, did you hear the pressure alarm?
+
+And here's what made it into the transcript.
+
+> I think it's Ryan, did you hear alarm?
+
+So apparently now it's Ryan's fault.
+
+The audio and the text arrive separately over WebRTC. If we lose a few messages containing pieces of the text, the audio can still play perfectly fine.
+
+We already got the complete text once the character finished speaking. We were using it to fill in words missing from the beginning or the end of a line. In this case we had both the beginning and the end.
+
+So I changed the check. We ignore formatting and text in square brackets, then go through the letters and numbers we received in order. If we can find all of them in the completed line in the same order, we can fill in the missing portions from that line.
+
+If the character was interrupted and the line ends in an ellipsis, we leave it alone.
+
+The catch is that we need to wait for the character to finish speaking. So if you're reading the live captions, you can still see the wrong sentence. It's the [transcript you scroll back to](/blog/what-a-transcript-costs-after-300-turns) that gets corrected.

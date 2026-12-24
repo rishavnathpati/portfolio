@@ -4,10 +4,9 @@ import { PageIntro, Section } from '@/components/Section';
 import { pageMetadata } from '@/lib/config/metadata';
 import { getPosts } from '@/lib/content';
 import { formatDate } from '@/lib/formatters';
+import { site } from '@/lib/data/site';
 
-const description = 'Working notes on AI NPCs, Unity tooling, VR experiments, and my development setup.';
-
-export const metadata = pageMetadata('Blog', description, '/blog');
+export const metadata = pageMetadata('Blog', site.blogDescription, '/blog');
 
 export default function BlogPage() {
   const posts = getPosts();
@@ -27,7 +26,7 @@ export default function BlogPage() {
           ],
         ]}
       >
-        <p className="lede">{description}</p>
+        <p className="lede">{site.blogDescription}</p>
       </PageIntro>
 
       <Section label="All posts">

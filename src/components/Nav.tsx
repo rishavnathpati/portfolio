@@ -7,7 +7,7 @@ const items = [
   { href: '/projects', label: 'Projects' },
   { href: '/blog', label: 'Blog' },
   { href: '/about', label: 'About' },
-  { href: '/hire', label: 'Hire' },
+  { href: '/hire', label: 'Hire me' },
 ];
 
 // The blog link shows only while there is a post to read.

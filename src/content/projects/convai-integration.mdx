@@ -1,6 +1,6 @@
 ---
 title: "Convai Unity SDK"
-summary: "How I kept a character on a phone speaker from taking its own echo for the player and cutting itself off. I've worked on Convai's Unity SDK since 2022."
+summary: "I've been working on Convai's Unity SDK since 2022. At one point I had a character who would start replying and immediately interrupt itself."
 year: 2022
 group: "Conversational AI and XR"
 kind: "Unity SDK"
@@ -10,48 +10,81 @@ image: "/images/convai-integration/cover.jpg"
 imageAlt: "A line leads from a microphone through a blue waveform and two circles to a cloaked game character with an empty speech bubble."
 ---
 
-On a phone in hands-free mode the microphone stays open, so a character's voice leaves the speaker and comes straight back in. When I added on-device speech detection to Convai's Unity SDK, 64 ms of that echo was enough for it to decide the player was talking. Even with echo cancellation switched on, the character cut itself off on its first words.
+If I start speaking halfway through a character's reply, I'd like them to stop talking immediately. I was thinking, why do I need to wait for the server to tell me I've started speaking? I already have the mic input in Unity.
 
-The SDK is the package Unity developers use to give a character a spoken conversation. When the player talks, Convai's service runs speech recognition, a language model, and text to speech. The reply streams back as a voice with lip sync and actions. Convai's Unity SDK has been on the Unity Asset Store since April 2023, and it's free. I've worked on it since July 2022, on a small team. I wrote part of the older SDK, which ran on gRPC, and most of the one that replaced it.
+So I added an option to detect speech on the device itself.
 
-## From gRPC to one WebRTC package
+On a phone, I didn't even have to say anything.
 
-The older SDK talked to Convai over gRPC through Grpc.Core, a C# wrapper around a native library, so every platform and architecture needed its own compiled binary. The macOS one didn't fit universal builds and was blocked by Gatekeeper, iOS needed a separate install step, and a WebGL build couldn't load it at all. The browser had its own SDK, a separate download that didn't run in the Unity Editor.
+The character would start replying, the mic would pick up the audio from the speaker and the character would stop. Technically the model was right. Someone *was* talking.
 
-The SDK that replaced it runs over HTTPS and LiveKit WebRTC. It shipped as 4.0.0 in March 2026, and the current release is 5.0.0, from November 2026. One package covers Windows, macOS, Linux, Android, iOS, Meta Quest, and WebGL, with LiveKit's native library in native builds and a JavaScript bridge in the browser. I built the original WebGL integration and most of the C# transport behind it.
+I had echo cancellation enabled as well.
 
-For 5.0 I built most of the SDK side of group conversations, a preview on Windows desktop in which two to four characters talk among themselves while the player listens and joins with push-to-talk. The service decides which character speaks next, so when the player presses the key the SDK silences every character and lets each one be heard again when its next line starts. I wrote that up in [When the server picks who speaks next](/blog/group-conversation-server-picks-the-speaker). I also rebuilt the transcript API and replaced the old editor window with Convai Home. The MCP integration and most of the editor tools that let AI coding agents work with the SDK are mine as well, and in 5.0 I moved them to Unity CLI MCP. Before that, in 4.6.1, I brought the Scene Auto Tagger to Unity, an editor window that captures scene objects from several angles, has Convai Vision name and describe them, and lets the developer review every suggestion before applying it in one Undo step. [Teaching a Unity character what's in the room](/blog/scene-auto-tagger-in-unity) covers what broke along the way.
+## What was it cancelling?
 
-## A detector on the device hears the character as well as the player
+The first thing I was checking was whether the echo canceller had processed any audio. If it had processed even one frame, I was assuming it was ready.
 
-In hands-free mode the player can interrupt a character by speaking. In the gRPC SDK I made a character stop talking when the player pressed the talk key. In the current one I made an interrupted voice fade to silence over 120 ms by default instead of cutting off abruptly. The SDK suppresses any audio still arriving for that reply and tells lip sync about the interruption, so the mouth settles with the voice. Lip sync takes its time from the audio Unity has rendered, and in 5.0 I removed the fallback clock and the drift correction that were left, so once a reply's audio clock binds, a stall on Unity's main thread can't push the mouth ahead of the voice. [Letting the audio device keep time for lip sync](/blog/lip-sync-follows-the-audio-device) has the details.
+Now say I open the mic and wait for a character to reply. By the time the reply comes in, I've already processed quite a few frames of silence. How would the echo canceller know what the character sounds like on that particular speaker?
 
-On native platforms the microphone audio goes through WebRTC's audio processing module, which LiveKit's Unity SDK drives. The module does echo cancellation, noise suppression, and automatic gain control.
+There was another issue as well. While I was quiet, automatic gain control was increasing the volume of whatever little echo was left. All I needed was 64 ms of that for the model to decide I was speaking.
 
-By default the service decides when the player has started speaking. A native build can also turn on Silero, a small voice activity model that runs on the device through Unity's Inference Engine, so it doesn't wait on a network round trip. That detector runs only while a character is replying, and it hears the microphone after the processing module. On a device speaker the microphone hears the character as well as the player, so echo cancellation has to take the character's voice back out before the detector listens. Echo cancellation is off unless a developer turns it on. A WebGL build has no on-device detector, and the browser keeps its own microphone processing, so there the service always decides.
+So I changed what I was counting. I now wait for 1.5 seconds of **audible playback** after the mic starts. If I switch apps and the mic restarts when I come back, I have to wait again. It's still an estimate. I can't actually measure how much echo we've removed.
 
-## The canceller isn't ready until it has heard some playback
+I also took automatic gain control off that audio path and started ignoring the first 400 ms of each reply. Even after the initial 1.5 seconds, a bit of the character's voice could still get through at the beginning of a sentence.
 
-The first version of the detector confirmed speech after 64 ms. Automatic gain control ran on the echo-cancelled audio it listened to, and the echo canceller counted as ready once it had processed a frame. An echo canceller adapts only while there is sound to cancel, so a processed frame of silence says nothing about whether it's ready. Right after capture starts it hasn't heard the character yet, and even later a little echo gets through at the start of each sentence. Gain control made it worse: while the player was quiet it raised the gain and amplified the leftover echo into the detector, and 64 ms of that was enough to confirm speech.
+## How soon should the character stop?
 
-I changed it so the canceller counts as ready only after it has processed 1.5 seconds of audible playback since capture last started. This warm-up restarts whenever capture does, including when the app returns from the background. The SDK can't measure how much echo the canceller has removed, so counting audible playback is only an estimate of when it's ready. I took gain control off the echo-cancelled path. Because a little echo still leaks at the start of each sentence, the detector ignores the first 400 ms after the character becomes audible.
+If the model thinks it heard me for about 32 ms, I lower the volume of the character. If it continues to hear me for about 192 ms, I can interrupt the reply. That's three times as long as I was waiting earlier.
 
-The detector works in two stages. After about 32 ms of speech it raises a candidate, which only lowers the character's volume. With echo cancellation on, even that waits until the canceller is ready. After about 192 ms, three times the old 64 ms, it confirms the speech. A confirmation interrupts the character only when echo cancellation is on and the canceller is ready. Otherwise only the service can interrupt, though with echo cancellation off a candidate still lowers the volume.
+On an interruption, I fade the voice out over 120 ms by default, ignore any more audio coming in for that reply and let the lip sync know we've stopped.
 
-Echo of the character's first reply had also been reaching the service, which heard it as the player. While echo cancellation is on but the canceller isn't ready, a native build replaces the microphone audio it sends with silence of the same length whenever playback is audible or was in the last 300 ms. The frames keep their timing, and the detector still gets the real audio.
+There are a couple of conditions here.
 
-These changes shipped in 4.6.1, dated 28 September 2026, and all of the timings above are unchanged in 5.0. In 5.0 I made noise suppression and gain control settings of their own, next to echo cancellation. Noise suppression is on by default, with or without echo cancellation. Gain control is off by default, so echo-cancelled audio still runs without it. A developer can turn it on, and then it applies to echo-cancelled audio too.
+- With echo cancellation on, I wait for it to warm up before I let the model do either of those things.
+- With it off, the model can lower the volume. Only the server can stop the reply.
 
-## Interruption got slower, and each device still has to be checked
+The server was also hearing the echo. So while the canceller is warming up, if the character is speaking or has spoken in the last 300 ms, I send the server silence for that duration. The model on the device still gets the actual mic input.
 
-All of this makes interruption slower and stricter than what I started with. With echo cancellation on, the device can't interrupt until the canceller is ready. Until then, anything the player says while playback is audible, or within 300 ms after it, reaches the service as silence.
+The downside is that if you genuinely try to interrupt the character during that time, the server can't hear you either.
 
-Echo depends on the physical speaker and microphone, so each target device has to be checked. For that check I added a summary to the debug log. When a reply ends, the summary gives how many candidates the detector raised, whether the canceller was ready, and how long after the character became audible the first candidate and the first confirmed speech came. The test is to let the character talk through the speaker while the player stays silent. Any candidate then is the detector reacting to something other than the player, and a correct run reports zero.
+I added a summary to the debug log for each reply. It tells me when the model first thought it heard someone, how many times that happened, when it confirmed speech and whether the echo canceller was ready. One of the tests is to let the character finish a reply on speaker and keep quiet. Even if the character finishes the sentence, I'd still like to see zero detections. I have to check that on each device because the mic and the speaker are different.
 
-## Push-to-talk release waits until the last audio is sent
+## Which of these settings do I need to enable?
 
-With push-to-talk, releasing the key closed the microphone while the last audio frames were still in flight, so speech recognition could miss the end of a sentence. In 4.4.1 I made release keep the microphone and recognition open for a tail of one second by default while the final transcript came in.
+By default, the server handles interruptions. On native builds you can enable Silero, the speech detector I mentioned earlier. It runs through Unity's Inference Engine, only while a character is replying. It gets the mic audio after WebRTC has processed it through LiveKit's Unity SDK.
 
-A timer can't tell whether the final audio was sent. Since 4.6.1, release on native platforms flushes the partial last frame, waits for the native audio layer to confirm that the last samples reached its sender, and only then tells the service the turn is over. Each release now ends with one of three results: committed, empty, or failed. In 5.0 I fixed two cases. A release could time out while it waited for its result, and a release that came after the service had already ended the turn cut off the reply.
+We shipped the changes to the timings in 4.6.1 on 28 September 2026. They're the same in 5.0. I made echo cancellation, noise suppression and automatic gain control separate settings in 5.0. Only noise suppression is on by default. If you enable gain control now, it'll apply to the echo-cancelled audio as well.
 
-The browser's media sender can't report that its audio has drained, so a WebGL build keeps the tail, one second by default.
+In WebGL the browser handles the mic and the server handles interruptions. Silero doesn't run there.
+
+## What if I'm using push-to-talk?
+
+You'd think letting go of a button would be fairly straightforward. I know exactly when you stopped pressing it, right?
+
+But I don't know if the last bit of audio has actually gone out. If I close the mic and end the turn immediately, speech recognition can miss the last word.
+
+In 4.4.1 I kept the mic and speech recognition open for another second by default while I waited for the final transcript. That still didn't tell me whether we'd sent the audio.
+
+Since 4.6.1, on native platforms I send even the last partially filled frame, wait for the audio layer to confirm the samples reached the sender and then tell the service we're done. Each release comes back as committed, empty or failed. In 5.0 I fixed a timeout waiting for that result, and another issue where letting go *after* the service had ended the turn could cut off the character's reply.
+
+The browser doesn't give me that confirmation. WebGL still has the extra second.
+
+## What I work on at Convai
+
+I joined the team in July 2022. We build the SDK that lets you put a Convai character in a Unity scene and talk to them. Convai handles speech recognition, the language model and text to speech. On the Unity side we get the voice, facial animation and actions back as the character replies. The SDK has been available for free on the Unity Asset Store since April 2023.
+
+I wrote part of our earlier SDK and most of the one that replaced it. The earlier one used gRPC through Grpc.Core. We needed a different native library for each platform and architecture. On macOS we had issues with universal builds and Gatekeeper. iOS had an extra installation step. WebGL couldn't load the library at all.
+
+I built the [original WebGL integration](https://github.com/Conv-AI/Convai-Unity-WebGL-SDK/pull/1) and most of the C# code that handled the connection. That was a separate SDK you had to download, and you couldn't run it in the Unity Editor.
+
+In March 2026 we released 4.0.0. We could finally use one package for Windows, macOS, Linux, Android, iOS, Quest and WebGL. It uses HTTPS and LiveKit WebRTC, with a JavaScript bridge in the browser and LiveKit's native library everywhere else.
+
+## A few other things I worked on
+
+In 4.6.1 I brought the Scene Auto Tagger to Unity. You select objects, the tool takes pictures from different angles and Convai Vision suggests names and descriptions. You can review everything before applying it and undo the changes in one go. While testing this I had to figure out [why all three chairs were showing up as tables](/blog/scene-auto-tagger-in-unity).
+
+For 5.0.0, which we released in November 2026, I built most of the Unity side of group conversations. In the Windows desktop preview you can listen to two to four characters talking and join in using push-to-talk. The service picks the next speaker. I had to change [who gets interrupted when you press the button](/blog/group-conversation-server-picks-the-speaker) and make sure each character could speak again when their next line came in.
+
+I also rebuilt the [transcript API](/blog/what-a-transcript-costs-after-300-turns) and removed the fallback clock and drift correction from [lip sync](/blog/lip-sync-follows-the-audio-device). Once the animation is following the audio Unity has actually played, a freeze on the main thread can't push the mouth ahead of the voice.
+
+On the editor side, I replaced the old window with Convai Home. I built the MCP integration and most of the tools that let AI coding agents work with the SDK, and moved them to Unity CLI MCP in 5.0.

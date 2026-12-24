@@ -1,6 +1,6 @@
 ---
 title: "Forma"
-summary: "A local-first phone app for logging meals, workouts, water, weight, and habits, with AI meal estimates you confirm yourself and a rule-based training coach."
+summary: "I made an app to log my meals, workouts, water, weight and habits. If I give it a photo of lunch, it can ask me how much paneer was in the bowl."
 year: 2026
 group: "Apps and tools"
 kind: "Mobile app"
@@ -10,36 +10,34 @@ image: "/images/forma/cover.jpg"
 imageAlt: "A hand holds a phone above a plate and fork, with the same meal framed by four blue corners on the screen."
 ---
 
-On the day I first connected meal photos to a hosted AI model, the provider answered with `402 billing_denied`. Four days later the same call had gone through three providers, each failing in its own way. Through all of it, I needed every meal to stay safe on the phone and no retry to run the model twice.
+The first time I sent a meal photo to an AI provider, I got `402 billing_denied` back. Four days later I'd tried three providers and seen three different ways for that call to fail. I still wanted to be able to log lunch.
 
-Forma is a phone app I built in Expo and React Native to log meals and workouts. I built it with AI coding agents. I wanted ordinary logging to work without a network, so everything I log is written to SQLite on the phone first, and confirmed records are copied to Supabase later. The meal estimate is the one step that needs a network: a Supabase Edge Function sends a photo or description to the model, and the estimate comes back as ranges, sometimes with questions. Nothing counts toward the day until I confirm it.
+I built Forma in Expo and React Native with help from AI coding agents. It has a training coach that follows fixed rules, and ordinary logging works offline. The app saves what I enter in SQLite on my phone and copies confirmed records to Supabase later.
+
+For a meal estimate, a Supabase Edge Function sends my photo or description to the model. I get a range back, sometimes with a question about the portion. I can pick an amount or keep the wider range. The meal only counts toward my day once I confirm it.
 
 <Shots>
 ![A clarifying question asking how much paneer was in the bowl, with three portion choices, a free-text Other field, and a button to keep a wider range.](/images/forma/clarify.jpg)
 ![The confirmation screen for a paneer rice bowl: 680 kcal selected within a 640 to 720 range, 38 g protein, and medium confidence for identification, portion, and preparation.](/images/forma/confirm.jpg)
 </Shots>
 
-The screenshots use the app's built-in sample data.
+That's a paneer rice bowl from the app's built-in sample data.
 
-## Each attempt gets an ID before the network does
+## Picking up an unfinished meal
 
-Having the phone upload the photo, call the function, and wait breaks in three places. The reply can be lost to a timeout or a dropped connection while the server keeps working. The app can be killed mid-call, which leaves the meal stuck at "analysing". And a retry after a lost reply runs the model again, which may return a different estimate and spends one of the 40 analysis requests the server allows per account in any 24 hours.
+A slow call can time out on my phone while the server is still working. If I submit the photo again, I could get a different estimate and spend another of the 40 requests each account gets in 24 hours.
 
-So every analysis attempt gets a random ID on the phone, saved in SQLite before anything touches the network, and both sides treat that ID as the unit of work.
+Before it uploads anything, the phone saves a random ID for the attempt. It also records which launch of the app started the work. If I close the app halfway through, the next launch can put the unfinished attempt back in the queue. Going offline, timing out or hearing "still running" keeps the same ID. Retry gets a fresh one after a confirmed failure.
 
-On the phone, each app launch also gets a runner ID, and a running attempt carries its runner's ID. On the next launch, any attempt held by a different runner goes back to the queue, since its owner is gone. A timeout, going offline, or a "still running" reply also returns the same ID to the queue. Only a real failure retires an ID, so Retry after one starts fresh.
+<Figure src="/images/forma/analysis-failed.jpg" alt="An analysis failure screen showing a timeout, with buttons to retry, complete the meal manually, keep it for later, or delete the draft." caption="Even after a timeout, I can retry, enter the meal myself or leave the draft for later." />
 
-<Figure src="/images/forma/analysis-failed.jpg" alt="An analysis failure screen showing a timeout, with buttons to retry, complete the meal manually, keep it for later, or delete the draft." caption="The call timed out, but the meal is still a draft on the phone, and Retry, Complete manually, and Keep for later all still work." />
+The server keeps a row for each ID. If the estimate is ready, it returns the saved answer. If it's still processing, it sends a 409 response so the app knows to check again. The model gets 35 seconds to respond and the phone waits 45. After 120 seconds another call can take over an unfinished attempt.
 
-On the server, there's one row per attempt, marked processing, completed, or failed. A repeated ID with a completed row gets the stored answer back without calling the model. One still processing gets a 409, unless it's older than 120 seconds, when the new call takes it over. The deadlines nest: the model call gets 35 seconds, the phone gives up at 45, and takeover waits 120.
+Originally I checked the ID, counted the day's requests and saved the attempt in three separate database queries. Two requests could both see a count of 39 and both get through. In August I moved those steps into one Postgres function that handles one request at a time for each user. I haven't confirmed that change is on the hosted database.
 
-The first version of that claim was three separate queries: look up the attempt, count the day's requests, insert a row. Two different attempts arriving together could both count 39 and both get in. In August I moved the claim into one Postgres function that holds a per-user lock for the transaction. I haven't confirmed that the hosted database has that migration.
+## One photo, two estimates
 
-## Checking again breaks a photo meal
-
-The "still running, check again" case doesn't work for photo meals yet. After a 409, the phone puts the attempt back in the queue but leaves the meal showing "analysing". The next pass sets the meal to "uploading", since every pass re-uploads the photo, and the meal's state machine has no move from analysing to uploading. The generic error handler then marks the attempt failed. The finished estimate on the server is never collected, and Retry runs the model again under a new ID.
-
-I reproduced it by running the app's real queue code on an in-memory SQLite database against a stand-in function with the same claim rules, which takes 30 seconds. I killed the app during the first call and reopened it at 15 seconds. The upload and quick-call times (1 s and 0.3 s) are assumptions:
+I simulated closing the app just as the server started analysing a meal photo. I used the app's queue code with SQLite in memory and a stand-in for the server. I gave the analysis 30 seconds, reopened the app at 15 seconds and assumed one second per upload and 0.3 seconds for a quick reply.
 
 ```text
 as written
@@ -60,20 +58,18 @@ t=35.2s call 5: stored estimate returned
 final status: ready_for_review; model runs: 1; calls: 5; photo uploads: 5
 ```
 
-Patched, the design does its job: one model run, and the stored answer arrives about 4 seconds after the server finishes. The catch is that the whole photo (up to 8 MB) went up five times, once per call, which the app does so that a draft older than the 24-hour photo expiry can still recover.
+The first time the phone checked back, the server said it was still working. The phone left the meal marked "analysing". The next check tried to upload the photo again, and my code didn't allow a meal to go from "analysing" back to "uploading". The phone marked the attempt as failed. By the time I hit Retry, I'd lost the ID that could have collected the first estimate.
 
-The state machine in the code still has no move from analysing to uploading.
+Allowing that transition in the test got the saved estimate back about four seconds after the server finished. It also uploaded the same photo five times. Each photo can be up to 8 MB. The app uploads it on every pass so it can recover a draft even after the server's copy expires at 24 hours. The original transition bug is still in the app.
 
-## I check the answer like untrusted input
+## Checking what's on the plate
 
-Gemini rejected a provider-enforced schema for my setup, so the schema lives in the prompt and the function trusts nothing it gets back.
+Gemini wouldn't accept my required response format in this setup, so I put the format in the prompt. The function strips code fences and, if needed, tries the text between the first and last braces. I use Zod to check the result. A range has to go from low to high, and if the model flags something for attention, it has to say why. A reply that fails those checks counts as a failed attempt.
 
-It strips code fences, falls back to the text between the first and last brace, and checks the result with Zod. Ranges must run from low to high, and a "needs attention" answer must carry a reason. Anything that fails becomes a failed attempt.
+I add up the ranges for the individual foods so the total matches what I can edit. That has a catch. I ask the model to allow for ingredients I might have missed, like cooking oil. If it accounts for the oil only in the meal total, my calculation drops that allowance without telling me.
 
-The model also returns a total for the meal. The function throws it away and replaces it with the sum of the per-food ranges, so the total always matches the foods I can edit. The prompt, though, asks the model to account for unstated ingredients such as oil, and a total widened only for that is narrowed back silently.
+## How close are the estimates?
 
-## What I haven't measured
+I've run the whole flow with two real food photos on an Android emulator and with a gallery photo on a phone. The camera and restart recovery still need a check on a phone. Forma is a personal prototype and isn't in an app store.
 
-The whole path has run on an Android emulator with two real food photos, and on a phone with a photo picked from the gallery. I haven't tested the camera or restart recovery on a phone. It's a personal prototype and isn't in any store.
-
-I haven't measured accuracy. I've planned a comparison against 25 to 40 weighed meals, with the pass mark to be set before the run, and I have no results yet. What I most want to know is how often the real value lands inside the range the app shows.
+I haven't measured accuracy yet. My plan is to weigh 25 to 40 meals and see how often the actual value falls inside the range Forma gives me. I'll need to decide what counts as a pass before I run that comparison.

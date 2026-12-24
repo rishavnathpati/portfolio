@@ -7,14 +7,13 @@ export default function NotFound() {
   return (
     <PageIntro title="Page not found" facts={[['Error', '404']]}>
       <p className="lede">
-        This page does not exist. Try the{' '}
+        I couldn’t find that page. You can go back to the{' '}
         <Link href="/" className="link">
           home page
-        </Link>
-{' '}
-        or the{' '}
+        </Link>{' '}
+        or have a look at{' '}
         <Link href="/projects" className="link">
-          projects
+          my projects
         </Link>
         .
       </p>

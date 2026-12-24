@@ -1,0 +1,61 @@
+---
+title: "Firebell Bay Rescue #1: A capsule with a torch"
+date: "2026-12-24"
+series: "firebell-bay-rescue"
+part: 1
+excerpt: "There were two of us working on a firefighter game for a jam in February 2025. We got as far as generating a building and walking into it."
+image: "/images/firebell-bay-rescue/jam-building.webp"
+imageAlt: "An overhead view of four empty rooms in the original prototype, surrounded by roads and parked cars."
+---
+
+If you're trying to find the firefighter in this screenshot, look a little to the left of the police car.
+
+<Figure src="/images/firebell-bay-rescue/jam-street.webp" alt="A small grey capsule stands at a crossing next to a police car. A patch of light falls on the road ahead." caption="The little grey dot in the middle is the player. You're looking straight down at a Unity capsule." />
+
+We'd already added a city, cars, streetlights and a pedestrian crossing. The firefighter was still a capsule with a torch.
+
+We called it *Firefighter Rescue: Toxic Run*.
+
+## What we were trying to make
+
+The idea was fairly simple. You go inside a building, look for people and get them out. The longer you stay inside breathing in toxic fumes, the more health you lose. You can always come back outside to recover.
+
+Now say you're on your way out with someone and you find out there's another person in the room next to you.
+
+Do you go in and get them as well?
+
+I wanted there to be a reason to even consider doing that. In the original game jam idea, rescuing people one after the other would give you a bigger health bonus when you got out. Someone you rescued could also tell you where they'd last seen another person. They could be wrong.
+
+We had quite a bit of this figured out in the README. If you scrolled down a little further, the installation instructions still asked you to install `[Game Engine Name/Version]`.
+
+## What we actually had
+
+We started working on it on the 3rd of February, 2025. By the 6th we had a top-down controller, a camera that followed the player and a building generator.
+
+The generator started with one big rectangle. It split that into two smaller rectangles and kept splitting them as long as there was enough space for another room. We left a little space around each room for corridors, put gaps in the walls for doors and picked one of the four outer walls for the entrance.
+
+You could press `R` and the whole building would disappear. A few moments later you'd have a different one.
+
+The part I like about that old scene is what happens when you walk inside. The camera comes down closer to the player and the street lighting fades out.
+
+<Figure src="/images/firebell-bay-rescue/jam-inside.webp" alt="Inside the original building the capsule is barely visible in the dark, with its torch lighting a small patch of floor ahead." caption="Yes, it was this dark. I took these screenshots by reopening a copy of the February prototype in Unity 6. For the picture at the top I moved the camera up so you can see the entire building." />
+
+There was a separate health system prototype as well. We still didn't have a game where you could go in, find someone, get them back out and go on to the next call.
+
+And that's pretty much where we left it.
+
+## I opened the project again in December 2026
+
+Reading through the old idea, the part I still wanted to play was the bit where you're standing outside that second room wondering if you should go in.
+
+But if I'm losing health just because I'm inside the building, the best thing I can do is run through it as quickly as possible. I wanted to be able to take my time and figure out a way to get someone out.
+
+So what if the air was different in each room? And what if I could do something about it?
+
+Say the room I'm in is full of smoke. I break a window and fresh air starts coming in. Great. But if I open the door to the corridor, the air mixes there as well. I might have just made the route back worse for the person following me.
+
+All of a sudden I had a reason to close a door behind me in a game where I'd originally left a gap in the wall.
+
+I started rebuilding the game in Unity 6. I worked out the design and the rules for the rescues, and used AI coding agents to implement a lot of it. I reviewed the work as we went along.
+
+One thing I wanted to keep was the ability to generate a different building every time. Which meant I now had to figure out if it was even possible to get everyone out of the building I'd just generated.
