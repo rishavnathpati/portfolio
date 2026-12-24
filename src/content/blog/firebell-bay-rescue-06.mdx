@@ -1,0 +1,63 @@
+---
+title: "Firebell Bay Rescue #6: I paused the clock and the smoke kept moving"
+date: "2026-12-24"
+series: "firebell-bay-rescue"
+part: 6
+excerpt: "I set the clock in the shader to 90 seconds, took 17 screenshots of the same room and added up how much the pixels had changed."
+image: "/images/firebell-bay-rescue/toxic-kitchen.png"
+imageAlt: "A firefighter stands at a kitchen door. Green gas hangs over the floor tiles and the air indicator reads Toxic."
+---
+
+Say you walk into this kitchen, break a window and wait for the air to clear.
+
+The green gas hangs quite close to the floor. As the air improves, you start seeing smoke rising in the room. Eventually that clears as well.
+
+I had a slightly odd problem with the bit in between. The longer you’d been playing the call, the faster the animation could go while the room was changing from toxic to smoky.
+
+So how long does it take to reproduce a bug that happens 90 seconds into a call?
+
+Well, I can just tell the shader it’s been 90 seconds.
+
+## What I was doing with the time
+
+The gas and the smoke move at different speeds. A simplified version of how I worked out where a little puff should be in its animation looked like this.
+
+```hlsl
+float age = frac(offset + time * rate);
+```
+
+The `frac` just keeps the part after the decimal point. Once the animation gets to the end, it starts again.
+
+Say I change the rate from 0.14 to 0.20 while the gas is clearing. At one second into the call, I’ve moved the animation along by 0.06 of a cycle.
+
+At 90 seconds, I’ve moved it along by 5.4 cycles.
+
+I’m still looking at the same room at the same instant. All I’ve done is change how much smoke there is. Somehow I’ve managed to play the animation five times.
+
+I was applying the new speed to the entire 90 seconds.
+
+## How do I check if the smoke is moving?
+
+I froze the shader clock at 90 seconds and rendered the room at 320 × 180. I started with just gas, went all the way to smoke in 16 steps and kept all 17 images.
+
+Now say the red value of a pixel starts at 10 and ends at 50.
+
+If it goes from 10 to 30 to 50, it’s changed by 40 in total. If it goes from 10 to 90 and back to 50, it’s changed by 120. Looking at just the first and last screenshots, I’d have got 40 both times.
+
+So I did both calculations for every red, green and blue value in the image and added them up.
+
+In the first run, the difference between the first and last images was 271,404. Adding up all the changes in between gave me 1,978,776.
+
+About 7.3 times as much.
+
+## I gave the smoke its own animation
+
+I now have two sets of puffs. The gas moves along the floor at its own speed. The smoke rises at its own speed. I can fade one out and the other in without changing how fast either of them moves.
+
+They’re part of the same draw call. When the room only has one of the two, the shader skips the other set.
+
+I ran the same test again. This time I got 302,278 against 271,478. About 1.11 times. Going from smoke to clear air came to about 1.05.
+
+I’ve given the test a little room for things like overlapping transparent particles and rounding. It fails if the total change gets to twice the difference between the first and last images.
+
+I quite like that I have a test for how fast the smoke moves in my game and the first thing it does is stop the clock.

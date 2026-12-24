@@ -1,0 +1,53 @@
+---
+title: "Firebell Bay Rescue #7: How much can you tell from a cough?"
+date: "2026-12-24"
+series: "firebell-bay-rescue"
+part: 7
+excerpt: "I gave you a whistle so you could get the people you hadn’t found yet to cough. I also had a map that showed you exactly where each cough came from."
+image: "/images/firebell-bay-rescue/cough-direction.png"
+imageAlt: "The full map shows the firefighter in a blue room. A small purple arrow points up and to the right. A purple dot sits just below the firefighter."
+---
+
+There are two purple things next to the white arrow in this screenshot.
+
+The dot just below me is someone I’ve already found. The little arrow above me and to the right is someone I’ve heard coughing.
+
+Any idea which room they’re in?
+
+In an earlier build of Firebell Bay Rescue you could’ve pointed straight at it.
+
+## I wanted to be able to play with the sound off
+
+You go into a dark building with a torch and try to find everyone inside. One of the ways you can figure out where to look is to listen for someone coughing.
+
+But say you’re playing on your phone with the sound off. How do you know where to look? I had a little ripple appear whenever someone coughed. If you’d upgraded the map, you could see a ring on it as well.
+
+I already knew where the person was. That’s where I drew the ring.
+
+Also, I’d given you a whistle you could use to get the people you hadn’t found yet to cough.
+
+You can probably see the problem here.
+
+## What if I draw it where I’m standing?
+
+Now when I hear someone I haven’t found yet, a little arc appears around the firefighter on the side the sound came from.
+
+I take the direction from the firefighter to the person at the instant they cough and round it to the nearest of eight directions. On the level 3 map, I put a small arrow beside the player for up to three seconds.
+
+One thing I had to be a little careful about was how far away to put that arrow.
+
+Say there are two rooms to my right. If the arrow moves further away from me when the person is in the second room, I’ve pretty much told you which room to go to again.
+
+So the arrow stays the same distance from me. And if I start walking, it doesn’t keep turning to point at the person. That’s where I heard the cough a second ago. I can always stop and listen for another one.
+
+## I have a test for the whistle
+
+The test opens the full map and gets everyone I haven’t found to cough. It checks that the minimap and the full map each show one direction, that nobody’s been marked as found and that none of their pins have appeared.
+
+Then it waits three seconds and one game tick and checks that the arrow’s gone.
+
+There is one way you can get an exact location for someone you haven’t seen yet.
+
+You can ask Bruno, the rescue dog, to go looking for them. When he gets to someone, you get a temporary pin for that one person.
+
+I’m quite happy to give that one away. Bruno’s actually gone into the room and found them.
