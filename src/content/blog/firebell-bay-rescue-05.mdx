@@ -54,6 +54,18 @@ Say I turn down at the very first square. How do I get back up to the top row? I
 
 Picking that one bend is the **collapse**. Ruling out tiles in the other squares is how that choice **propagates**.
 
+I find it easier to see this with a 2D platformer. The tiny tiles in each cell are all the ones that still fit there. I’ve put a coin in the middle of the map. It needs a ledge under it.
+
+Pick **Middle** and click the cell just below the coin. How many tiles did you actually place?
+
+<PlatformDemo />
+
+I picked one tile and got the entire ledge. I’ve limited each ledge to two or three tiles, so a middle piece needs both ends. It also leaves four more cells empty.
+
+Hit **Step** and the algorithm picks a cell with the fewest options left. It breaks ties at random and picks one of the remaining tiles. **Auto** keeps doing that.
+
+Now, can my little firefighter actually make that jump? None of these rules check that.
+
 In Firebell Bay I use a simpler rule. I've already divided up the floor, so I just need to check which neighbours share enough wall for a door.
 
 A door takes up two cells. I leave at least one cell of wall on either side. So I need four cells to fit one door. The eight-cell wall between the two flats gives me five possible positions.
