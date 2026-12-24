@@ -1,28 +1,40 @@
 // Run with node --experimental-strip-types --test tests/platforms.test.mjs
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { initialMap, layout, nextCell, place, width } from '../src/lib/platforms.ts';
+import { choices, initialMap, nextCell, place, tiles, width } from '../src/lib/platforms.ts';
 
-const underCoin = layout.indexOf('$') + width;
+test('all 60 cells start in superposition, with no preselected tiles', () => {
+  assert.equal(initialMap.length, 60);
+  assert.equal(tiles.length, 5);
+  for (const options of initialMap) assert.deepEqual(options, tiles);
+});
 
-test('the example in the post makes a whole ledge and removes distant options', () => {
-  const next = place(initialMap, underCoin, 'middle');
-  assert.deepEqual(next.slice(underCoin - 2, underCoin + 3), [
-    ['sky'], ['left'], ['middle'], ['right'], ['sky'],
-  ]);
-  const changed = next.filter((cell, i) => cell.length < initialMap[i].length);
-  assert.equal(changed.filter(cell => cell.length === 1).length, 7);
-  assert.equal(changed.filter(cell => cell.length > 1).length, 8);
-  assert.deepEqual(initialMap[underCoin], ['left', 'middle', 'right']);
-  assert.equal(place(initialMap, underCoin, 'sky'), initialMap);
+test('a coin leaves all three ledge pieces available until the reader picks one', () => {
+  const coin = 2 * width + 4;
+  const below = coin + width;
+  const first = place(initialMap, coin, 'coin');
+  assert.deepEqual(first[below], ['left', 'middle', 'right']);
+  assert.equal(place(first, below, 'sky'), first);
+  const second = place(first, below, 'middle');
+  assert.deepEqual(second.slice(below - 1, below + 2), [['left'], ['middle'], ['right']]);
+  assert.deepEqual(first[below], ['left', 'middle', 'right']);
+  assert.deepEqual(initialMap[coin], tiles);
+});
+
+test('the first pick respects the sides and bottom without seeding a level', () => {
+  assert.deepEqual(choices(initialMap, 0), ['sky', 'coin', 'left']);
+  assert.deepEqual(choices(initialMap, 59), ['sky', 'right']);
+  assert.equal(place(initialMap, 0, 'middle'), initialMap);
+  assert.equal(place(initialMap, 59, 'coin'), initialMap);
 });
 
 test('every opening move can be completed with matching edges and supported coins', () => {
-  for (const [index, options] of initialMap.entries()) {
-    if (options.length === 1) continue;
+  for (const index of initialMap.keys()) {
+    const options = choices(initialMap, index);
+    assert.ok(options.length > 1);
     for (const tile of options) {
       let map = place(initialMap, index, tile);
-      for (let turn = 0; turn < layout.length; turn++) {
+      for (let turn = 0; turn < initialMap.length; turn++) {
         const i = nextCell(map);
         if (i === -1) break;
         assert.equal(map[i].length, Math.min(...map.map(c => c.length).filter(n => n > 1)));

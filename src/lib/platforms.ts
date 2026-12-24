@@ -1,16 +1,11 @@
-// Rows run left to right. A question mark starts with all five possibilities.
-export const layout = [
-  '..........',
-  '.??????...',
-  '????$?????',
-  '??????????',
-  'PF??????MG',
-  '<=>....<=>',
-].join('');
 export const width = 10;
+const height = 6;
 export const tiles = ['sky', 'coin', 'left', 'middle', 'right'] as const;
 export type Tile = (typeof tiles)[number];
 export type Board = readonly (readonly Tile[])[];
+
+// The first placement starts propagation. Until then every cell holds the full tile set.
+export const initialMap: Board = Array(width * height).fill(tiles);
 
 const air: Tile[] = ['sky', 'coin'];
 const ledge: Tile[] = ['left', 'middle', 'right'];
@@ -32,7 +27,7 @@ function above(top: Tile, bottom: Tile) {
 function fits(board: Board, i: number, tile: Tile) {
   return (
     (i < width || board[i - width].some(t => above(t, tile))) &&
-    (i + width >= board.length || board[i + width].some(t => above(tile, t))) &&
+    (i + width >= board.length ? tile !== 'coin' : board[i + width].some(t => above(tile, t))) &&
     (i % width === 0
       ? rightOf.sky.includes(tile)
       : board[i - 1].some(t => rightOf[t].includes(tile))) &&
@@ -42,38 +37,30 @@ function fits(board: Board, i: number, tile: Tile) {
   );
 }
 
-// Recheck only neighbours of a cell that lost options, until the wave stops.
-function propagate(next: (readonly Tile[])[], pending: Set<number>): Board {
+// A first click can be anywhere, including a corner. Only offer moves that fit the edges.
+export function choices(board: Board, i: number) {
+  return board[i].filter(tile => fits(board, i, tile));
+}
+
+export function place(board: Board, index: number, tile: Tile) {
+  if (!choices(board, index).includes(tile)) return board;
+  const next = board.slice();
+  next[index] = [tile];
+
+  // The first pass also rules out unsupported coins and ledges that run off the map.
+  const pending = new Set(next.keys());
   for (const i of pending) {
     pending.delete(i);
-    const remaining = next[i].filter(tile => fits(next, i, tile));
+    const remaining = choices(next, i);
     if (remaining.length === next[i].length) continue;
     next[i] = remaining;
     if (!remaining.length) break;
-    for (const neighbour of neighbours(i)) pending.add(neighbour);
+    if (i >= width) pending.add(i - width);
+    if (i + width < next.length) pending.add(i + width);
+    if (i % width) pending.add(i - 1);
+    if (i % width !== width - 1) pending.add(i + 1);
   }
   return next;
-}
-
-function neighbours(i: number) {
-  const cells = [];
-  if (i >= width) cells.push(i - width);
-  if (i + width < layout.length) cells.push(i + width);
-  if (i % width) cells.push(i - 1);
-  if (i % width !== width - 1) cells.push(i + 1);
-  return cells;
-}
-
-// Player, flowers, mushrooms, goal and water are scenery in fixed sky cells.
-const fixed: Record<string, Tile> = { '$': 'coin', '<': 'left', '=': 'middle', '>': 'right' };
-const seed = Array.from(layout, c => c === '?' ? tiles : [fixed[c] ?? 'sky']);
-export const initialMap = propagate(seed, new Set(seed.keys()));
-
-export function place(board: Board, index: number, tile: Tile) {
-  if (!board[index].includes(tile)) return board;
-  const next = board.slice();
-  next[index] = [tile];
-  return propagate(next, new Set(neighbours(index)));
 }
 
 // Equal weights mean the smallest undecided set has the lowest entropy.

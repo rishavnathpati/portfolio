@@ -1,23 +1,32 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { initialMap, layout, nextCell, pick, place, tiles, width, type Board, type Tile } from '@/lib/platforms';
+import { choices, initialMap, nextCell, pick, place, tiles, width, type Board, type Tile } from '@/lib/platforms';
 import './platform-demo.css';
 
 const rules = {
-  any: 'Click a cell for a random tile, or choose a tile above and click where it fits.',
+  any: 'Start anywhere. Click a cell for a random tile, or pick a tile above first.',
   sky: 'Sky leaves a gap. A ledge has to end before it reaches this cell.',
-  coin: 'Each coin needs a grassy ledge directly underneath it.',
+  coin: 'A coin needs a ledge underneath it, so it can’t go in the bottom row.',
   left: 'A left edge needs a middle piece or a right edge next to it.',
-  middle: 'A middle piece needs a left edge and a right edge.',
+  middle: 'A middle piece needs room for a ledge on both sides.',
   right: 'A right edge needs a middle piece or a left edge on its left.',
 };
 
-const scenery: Record<string, [number, string]> = {
-  P: [5, 'Firefighter'], G: [6, 'Goal flag'], F: [7, 'Flowers'], M: [8, 'Mushroom'],
-};
 const start = { board: initialMap, index: -1 };
-const total = initialMap.filter(options => options.length > 1).length;
+
+// Add the character and flag only after the player has built two suitable landing spots.
+function markers(board: Board): Record<number, [number, string]> {
+  const spots = board.flatMap(([tile], i) => {
+    const below = board[i + width]?.[0];
+    return tile === 'sky' && below && below !== 'sky' && below !== 'coin' ? [i] : [];
+  });
+  spots.sort((a, b) => a % width - b % width);
+  const first = spots[0];
+  const last = spots[spots.length - 1];
+  if (spots.length < 2 || first % width === last % width) return {};
+  return { [first]: [5, 'Firefighter'], [last]: [6, 'Goal flag'] };
+}
 
 function feedback(board: Board, previous: Board) {
   const changed = board.filter((options, i) => options.length < previous[i].length);
@@ -51,9 +60,13 @@ export function PlatformDemo() {
   const open = board.filter(options => options.length > 1);
   const stuck = board.some(options => !options.length);
   const done = !open.length || stuck;
+  const scenery = done && !stuck ? markers(board) : {};
 
-  const advance = useCallback((i = nextCell(board), tile = pick(board[i])) => {
-    setHistory([...history, { board: place(board, i, tile), index: i }]);
+  const advance = useCallback((i = nextCell(board), tile?: Tile) => {
+    if (i < 0) return;
+    const next = place(board, i, tile ?? pick(choices(board, i)));
+    if (next === board) return;
+    setHistory([...history, { board: next, index: i }]);
     setBrush('any');
   }, [board, history]);
 
@@ -71,7 +84,7 @@ export function PlatformDemo() {
 
   function message() {
     if (stuck) return 'No tile fits the cell marked ×. Undo the last pick to try another.';
-    if (done) return `It took ${history.length - 1} picks. The rules filled the other ${total - history.length + 1} cells.`;
+    if (done) return `It took ${history.length - 1} picks. The rules filled the other ${board.length - history.length + 1} cells.`;
     if (running) return 'Each step picks a cell with the fewest choices, then picks one of its tiles.';
     return previous && brush === 'any' ? feedback(board, previous) : rules[brush];
   }
@@ -95,9 +108,8 @@ export function PlatformDemo() {
       <div className="tile-board" role="group" aria-label="Platformer level, ten columns by six rows">
         {board.map((options, i) => {
           const fixed = options.length === 1;
-          const prop = scenery[layout[i]];
-          const art = prop?.[0] ?? tiles.indexOf(options[0]);
-          const label = prop?.[1] ?? (options.join(', ') || 'No tile fits');
+          const art = scenery[i]?.[0] ?? tiles.indexOf(options[0]);
+          const label = scenery[i]?.[1] ?? (options.join(', ') || 'No tile fits');
           const changed = previous && options.length < previous[i].length;
           const distance = Math.abs(i % width - index % width) + Math.abs(Math.floor(i / width) - Math.floor(index / width));
           return (
@@ -107,10 +119,9 @@ export function PlatformDemo() {
               aria-label={`Row ${Math.floor(i / width) + 1}, column ${i % width + 1}. ${label}`}
               className={fixed ? 'placed' : 'possible'}
               data-count={options.length}
-              disabled={fixed || running || stuck || (brush !== 'any' && !options.includes(brush))}
-              onClick={() => advance(i, brush === 'any' ? pick(options) : brush)}
+              disabled={fixed || running || stuck || (brush !== 'any' && !choices(board, i).includes(brush))}
+              onClick={() => advance(i, brush === 'any' ? undefined : brush)}
             >
-              {i >= board.length - width && <Sprite id={9} />}
               {fixed && art > 0 && <Sprite id={art} />}
               {!fixed && options.map(t => <Sprite key={t} id={tiles.indexOf(t)} />)}
               {!options.length && '×'}
