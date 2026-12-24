@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { site } from '@/lib/data/site';
+import { imageDimensions } from '@/lib/content';
 
 // NEXT_PUBLIC_SITE_URL wins (set it once a custom domain exists); on Vercel fall back
 // to the project's production domain so canonical, OG and sitemap URLs are never localhost.
@@ -32,7 +33,7 @@ export function pageMetadata(
       siteName: site.name,
       // A post or project with a cover uses it; everything else gets the generated card.
       images: image
-        ? [{ url: image, width: 1536, height: 1024, alt: imageAlt }]
+        ? [{ url: image, ...imageDimensions(image), alt: imageAlt }]
         : [{ url: '/opengraph-image', width: 1200, height: 630, alt: `${site.name}: ${site.role}` }],
       locale: 'en_US',
       type: 'website',

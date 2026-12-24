@@ -1,39 +1,89 @@
 ---
-title: "What a transcript costs after 300 turns"
+title: "Why was Unity rebuilding 300 messages while I was still talking?"
 date: "2026-12-14"
-excerpt: "In Convai's Unity SDK, each partial transcript update used to rebuild the whole chat history, and what one update allocates now measures the same at 20, 100 and 300 retained turns."
+excerpt: "I was trying to find out how much memory a transcript update used. Unity kept telling me it was zero, even when I allocated some on purpose."
 image: "/images/what-a-transcript-costs-after-300-turns/cover.jpg"
-imageAlt: "A pencil finishes a single blue line on the top card of a thick stack of blank cards."
+imageAlt: "A pencil adds a blue line to the top card of a tall stack."
 ---
 
-A character is still mid-sentence. Speech recognition sends another partial of the same turn. The chat panel already holds dozens of finished lines. In an earlier build of Convai's Unity SDK, that one partial rebuilt every settled turn again: new snapshot objects, new index dictionaries, and a fresh mapping into the public transcript models. The longer the room had been talking, the more each tiny update cost.
+Say I'm talking to a character in Unity and I ask, "Can you open the door?"
 
-The SDK is the Unity package that puts a spoken conversation on a game character. I've worked on it since 2022. In September 2026 I went through the hot paths that run while someone is speaking, transcript updates among them, against a budget for desktop, mobile and VR. The measurements below are from the Unity Editor only. The reuse work shipped in 4.6.1 that same month, and it is still how 5.0.0, the current release from November 2026, publishes transcripts. Most of the implementation was written by AI coding agents I directed.
+While I'm speaking, the speech recognition service can send something like this.
 
-## Each partial rebuilt the history it had already settled
+```text
+Can you
+Can you open
+Can you open the door?
+```
 
-An interim update is a speech fragment that belongs to a turn that is still open. The engine already had immutable snapshots of every finished turn. The obvious path was to rebuild the whole timeline from the live turn table whenever any turn changed: reorder, re-project each turn into display text, rebuild `TurnsById` and `LatestTurnByParticipant`, then hand the facade a new list to map again for subscribers.
+On the UI, you'd probably have one message and keep updating the text in it.
 
-On Unity 6000.3.21f1 in the Editor, in Edit Mode, with Deep Profile off, we measured that path under a test-owned profiler marker. The workload seeded 20 completed retained turns plus one open turn, warmed 1,000 interim publishes, then measured two batches of 100. The second batch allocated 2,749,800 bytes, which is 27,498 bytes per interim update. That was the baseline at only 20 settled turns. A live session that kept hundreds of turns would pay more on every partial.
+Now say the two of us have already exchanged 300 messages. How many of those 300 messages do I need to update because I just said "the door"?
 
-## The counter that always said zero
+Ideally, none.
 
-Before we trusted those numbers, an older style of allocation test collected, warmed up, and called `GetAllocatedBytesForCurrentThread`. Seven cases that deliberately retained a 1 KiB array still reported zero, so a "zero allocation" pass meant nothing on this Editor's Boehm GC. Reading the whole-frame allocated-byte counter did see the control, and also 1,048,608 bytes from a different worker thread in the same window.
+In an earlier version of Convai's Unity SDK, we were rebuilding the entire conversation every time we got one of those updates.
 
-So the release gates read the profiler's hierarchy GC-byte column under unique markers on the main thread, and they refuse a missing sample. The same retained 1 KiB array has to show up as at least 1,024 bytes; on that Editor it measured 1,056. Without that control, the flat scaling claim below would be another false zero.
+## I started with 20 messages
 
-## Settled turns stay by reference
+Internally we call each person's contribution to the conversation a turn. While you're still speaking, we call each new piece of text an interim update.
 
-In 4.6.1, finished turns keep versioned, immutable snapshots. An interim update republishes the settled `CommittedTurns` array and those turn instances by reference, and rebuilds only the open turns. `TurnsById` and `LatestTurnByParticipant` are read-only views over the settled index plus the open turns, not new dictionaries. The public facade reuses mapped models keyed by the snapshot instance the engine already shared. A commit, interruption, correction, rename, or removal still rebuilds the affected settled data, copy-on-write, so a listener that already received a batch keeps the content it was given.
+We already had a snapshot of every completed turn. But every time the open turn changed, we'd go through all the turns again, put them in order, rebuild their display text and recreate the dictionaries we used to look them up.
 
-Under the same Editor measurement, at 20, 100, and 300 retained turns, an interim update allocated 2,892 bytes in the engine, and 4,732 bytes when the public facade was included. The three depths matched. The package tests keep one ceiling for every depth, 3,200 bytes for the engine and 5,200 for engine plus facade, so a cost that grows with history fails the test once it crosses that ceiling. A new turn instance is no longer a signal that a turn changed. Compare `Revision` or the change kind on the delivered batch.
+Then the public API would go through the list again to create the objects we'd send to anyone listening for updates.
 
-The same release also stopped writing streamed transcript text to the Unity console at Info. That's a separate cost on the live path, and it isn't in the byte figures above.
+In September I was looking at how much work the SDK was doing while someone was speaking. I started with a fairly small test. Keep 20 completed turns, leave one open and keep updating that one.
 
-## Chat keeps the line and captions follow the voice
+The first problem was figuring out if I could believe the number I was getting back.
 
-History and live captions are different products of the same room. Chat is what was generated: after an interruption the finished reply stays in the log, marked interrupted, so a player can scroll back to the words that were cut off. Captions are what is being heard now: when the character stops, or is cut off, the caption stream marks that cue completed or interrupted, and the view decides when it leaves the screen. Mixing the two rules is how a UI ends up appending every partial into a row, or wiping the chat when the voice stops. The 5.0 transcript API keeps one bounded history with stable entry IDs and complete text snapshots, and a separate caption stream with at most one cue per speaker.
+## Apparently allocating memory takes no memory
 
-## Only the Editor numbers are measured
+We were using `GC.GetAllocatedBytesForCurrentThread()` to check how much memory the code allocated.
 
-All of the byte counts here come from the Unity 6000.3.21f1 Editor in Edit Mode, on a synthetic workload at 20, 100 and 300 retained turns. I haven't run the same gates on a player build, a phone or a headset, and settling or correcting a turn still allocates.
+To make sure the check was working, we deliberately allocated a 1 KB array and held on to it. In seven separate cases, the counter still reported zero.
+
+So we tried the allocation counter for the entire frame. It picked up the array. It also picked up 1,048,608 bytes allocated by a completely different thread.
+
+We ended up putting a named marker around the code we wanted to measure on the main thread and reading the allocation under that marker in the Unity Profiler.
+
+With the same 1,024 byte array, we got 1,056 bytes. We kept that check in the tests. If the Profiler can't see the array, or the sample is missing, the test fails.
+
+After 1,000 warm-up updates, we measured two batches of 100. The second batch allocated 2,749,800 bytes.
+
+That's 27,498 bytes every time the text changed, with just 20 completed turns.
+
+## What if we just keep the messages we already have?
+
+The nice thing about those snapshots was that we couldn't modify them once they'd been created. So we could safely hand the same ones back to the UI.
+
+I worked with AI coding agents on the implementation. We kept the array of finished turns and reused the objects inside it. For a normal interim update, we only had to rebuild the turns that were still open.
+
+We also changed the lookups to check the finished turns and the open ones together. The public API could reuse its copy of each message for as long as the underlying snapshot stayed the same.
+
+Occasionally a finished message *does* change. For example, we might [recover a few words that went missing](/blog/group-conversation-server-picks-the-speaker). In that case we create a new version. If your UI is still holding on to the previous one, its text won't suddenly change underneath you.
+
+Here's what we measured after the change in 4.6.1.
+
+| Completed turns | Transcript engine alone | Including the public API |
+| --- | ---: | ---: |
+| 20 | 2,892 bytes | 4,732 bytes |
+| 100 | 2,892 bytes | 4,732 bytes |
+| 300 | 2,892 bytes | 4,732 bytes |
+
+I was more interested in the last two rows. Going from 20 messages to 300 didn't add a single byte to the cost of updating the one I was still speaking.
+
+We now run the same test at all three lengths. The limit is 3,200 bytes for the engine and 5,200 bytes including the public API. We also stopped logging every piece of transcript text to the Unity console by default. That saving is separate from the numbers above.
+
+These are bytes allocated per interim update in Unity 6000.3.21f1, in Edit Mode with Deep Profile off. I haven't measured the same workload on a phone, a headset or a standalone build. Finishing or correcting a turn still has a separate cost.
+
+## Which text should I show in Unity?
+
+<Figure src="/images/what-a-transcript-costs-after-300-turns/chat-and-captions.png" alt="The player asks for a greeting. Tuesday's reply appears in the chat history and in a separate caption near the bottom of the game view." caption="You can see Tuesday's reply twice. The one in the chat stays there after she's done speaking. The caption follows her voice." />
+
+If you're building a chat UI with the 5.0 API, use the entry ID to find the message and replace its text as updates come in. Each update has the full text so far. If you need to know what changed, check `Revision` or the change type on the batch.
+
+For subtitles, use the caption stream. It gives you at most one active cue per speaker and tells you when the line finishes or gets interrupted.
+
+Say I interrupt Tuesday halfway through her reply. I'd like the subtitle to stop when she does. But if I open the chat a minute later to see what she was going to say, I'd still like to read the reply, marked as interrupted.
+
+It's the same sentence in both places, right up until I press the talk key.

@@ -1,39 +1,75 @@
 ---
-title: "Letting the audio device keep time for lip sync"
+title: "Why was the character's mouth 1.4 seconds ahead of the audio?"
 date: "2026-12-14"
-excerpt: "How I stopped a talking character's mouth from running ahead of its voice in Convai's Unity SDK by reading where the audio device actually is, and deleted the drift correction I had built first."
+excerpt: "I had written a fair bit of code to keep the lip sync from drifting. Then I checked how much it was actually drifting."
 image: "/images/lip-sync-follows-the-audio-device/cover.jpg"
-imageAlt: "A record turns under a tonearm whose needle rests in a blue groove, and a string from the arm pulls open the jaw of a wooden puppet head."
+imageAlt: "A record player's tonearm pulls the jaw of a wooden puppet as the record turns."
 ---
 
-In a trace I captured in July, the Unity Editor froze for 1.6 seconds while a character was in the middle of a sentence. When it came back, the clock that drove the character's face was 1.4 seconds ahead of the voice. Left alone, the next frame would have sampled the animation at that point and thrown away every frame in between, so the mouth would skip more than a second of speech and then mime words the player hadn't heard yet.
+Say you're watching someone talk and Unity freezes for a second. Once it comes back, where should the character's mouth be?
 
-Convai's Unity SDK gives game characters a spoken conversation. The character's voice reaches Unity as a WebRTC audio track. Its facial animation arrives separately on a data channel, as numbered chunks of frames at a declared frame rate, 60 per second in these traces, often well before the audio they belong to. Lip sync has one job: put the right frame on the face at the moment the matching sound leaves the speaker. I've worked on the SDK since 2022. The clock changes in this post are mine: the July fix for that hitch, the switch to sampling rendered audio later that month, and the November removal of the clock that was left.
+Depends on how much of the audio played in that one second, right?
 
-## The face ran on its own clock
+I had two clocks, a third value I was using to correct them and a whole bunch of rules for when to ignore the correction.
 
-In early July the face had its own clock. It started when the reply's audio started, read both Unity's audio DSP time and the real-time clock, and used whichever had advanced further, so the face kept moving even on platforms where DSP time stalls when the app loses focus.
+In July I was looking at a recording of the timing data from Convai's Unity SDK. The Editor had frozen for 1.6 seconds in the middle of a reply. By the time it resumed, the clock I was using for the facial animation was 1.4 seconds ahead of the audio.
 
-I expected that clock to wander away from the voice over a long reply, so the SDK also tracked how much of the reply's audio Unity's audio callback had rendered from LiveKit's playback buffer. A correction loop pulled the face clock toward that position on every frame. It ignored errors under 20 ms, closed 15% of a larger error per frame but never more than 8 ms, jumped straight to the audio position past 250 ms, and paused the face clock when the audio position stopped moving for 80 ms.
+At 60 animation frames per second, that's 84 frames I was about to skip.
 
-The hitch came out of that design. Real time kept counting through the freeze while the audio position didn't, and taking the larger of the two clocks meant the face clock counted it too. I added a clamp that snapped the face clock back to the audio position before the animation was sampled, and in the trace the 1.4-second excursion recovered in a single tick.
+<Figure src="/images/lip-sync-follows-the-audio-device/mouth-shapes.png" alt="Three close-ups of the Unity sample character with her mouth at rest, open while speaking and relaxed after the reply." caption="The LipSync sample before, during and after a reply. I can check the mouth shapes here, but I need the playback timings to tell if they're in sync." />
 
-## Nothing was drifting
+## Why did I have a separate clock in the first place?
 
-The same traces measured something I'd assumed instead. For every reply I captured, the number of animation frames delivered divided by the length of the reply's audio came out at 60.0000. The frames and the audio run at exactly the same rate, so over a long reply there is no slow drift between them to correct.
+The voice comes in as a WebRTC audio track. The facial animation comes in separately, in chunks of numbered frames. Quite often we already have the animation for something the character hasn't said yet.
 
-That changed what the correction loop was for. The face clock could only fall out of step with the audio by counting time the audio didn't play, during a hitch, lost focus or a buffer underrun. Every correction path existed to repair an error the face clock had made itself, and the gentle ones were slow. As an illustration from the loop's constants: say Unity stops ticking and the audio pauses for 200 ms, then the game resumes at a steady 60 fps with the audio advancing normally. The face clock comes back 200 ms ahead, under the snap threshold, and the loop takes back at most 8 ms per frame. The mouth leads the voice for about 0.4 seconds, and the remaining error ends somewhere inside the 20 ms deadband.
+So when the audio started playing, I started a clock for the face. If half a second had passed and the animation was running at 60 frames per second, I'd pick frame 30.
 
-## The face reads the rendered audio position
+Unity has a clock for audio processing, `AudioSettings.dspTime`. On some platforms it can stop advancing when the application loses focus. So I was also checking how much real time had passed and picking whichever had advanced further.
 
-So in mid-July I stopped running indexed playback on a face clock at all. On native platforms the reply's position became the number of source samples Unity has rendered since the reply became audible, divided by the sample rate, and a frame belongs on the face when that position reaches its frame index divided by the reply's declared frame rate. Silent samples still advance the position, so a pause in the middle of a sentence needs no special case. A real underrun freezes it, and the face holds with the voice. A few days later I did the same for WebGL, where the position comes from the page's audio element and its `currentTime`.
+Now go back to that 1.6 second freeze. Real time kept moving. The audio barely did.
 
-A hitch stops being a problem to solve. The main thread is away, nothing draws, and on the first tick after it returns the face reads where the audio is. That is what shipped in 4.6.1 in September: indexed replies sampled rendered audio on native platforms and media time in the browser. The DSP and real-time clock, with its correction loop, stayed only for older paths and for the moments before a sample clock had bound.
+And I was explicitly picking the larger of the two values.
 
-In November I removed what was left, and 5.0.0 shipped that way. One commit deleted the DSP-time clock, the real-time clock, the code that chose between them, and the drift correction: 27 files, 188 lines added and 1,172 removed. Before a sample clock binds, the position is now plain wall time since the audio started, with no correction on top. The Drift Monitor window, which used to chart drift and corrections, shows the audio position and which clock is driving it. A fixed A/V Sync Offset setting shifts the result for device and render latency, which is the gap between a rendered sample and the sound leaving the speaker.
+## I already knew where the audio was
 
-WebGL doesn't get the same guarantee. Media time is the browser's account of playback rather than a count of rendered samples, and the shipped documentation says timing can drift in WebGL builds and should be checked on each target browser.
+I was expecting the facial animation to slowly drift out of sync over a long reply. So I was also counting how many audio samples Unity had rendered from LiveKit's playback buffer.
 
-## The mouth starts on the first loud sample
+Every frame, I'd compare the two positions and try to bring them closer together.
 
-The animation frames are numbered from the first sample of the reply's audio, but Unity can't see where that is. It anchors frame 0 to the first sample it detects as sound. When a reply's audio begins with silence, the mouth starts late by the length of that silence and stays that late for the rest of the reply.
+If the difference was less than 20 milliseconds, I'd ignore it. Otherwise I'd correct 15% of the difference, up to 8 milliseconds per frame. Beyond 250 milliseconds I'd jump straight to the audio position. If the audio stopped advancing for 80 milliseconds, I'd pause the face clock.
+
+My first fix for the freeze was to make sure I corrected that big jump *before* picking the animation frame. It worked. The entire 1.4 second difference was gone in one update.
+
+But say the audio had paused for only 200 milliseconds. That's below the threshold for jumping straight back. At 60 frames per second it would take roughly 0.4 seconds to catch up, with the mouth ahead of the voice the whole time.
+
+I was already reading the correct position every single frame. Why was I slowly trying to get to it?
+
+## So I checked how much drift there was
+
+I took the number of animation frames I had received for each reply and divided it by the duration of the audio.
+
+For every reply in those captures, I got `60.0000`.
+
+I'd been trying to correct a gradual drift that I couldn't find in the data. The difference showed up whenever my clock counted time during which the audio hadn't played.
+
+So in July I changed how we pick a frame for replies that come with numbered animation frames.
+
+On native platforms, we count the source samples Unity has rendered since we first detected speech and divide by the sample rate. At half a second of rendered audio, we pick frame 30 for a 60 fps reply.
+
+If the character pauses between two words, we're still playing samples. They just happen to be silent. If we run out of audio to play, the sample count stops and the mouth holds its position.
+
+And if Unity freezes, the first thing we do when it comes back is check where the audio got to.
+
+## I finally got to delete the clock
+
+The change shipped in 4.6.1 in September. For WebGL, we used `currentTime` on the browser's audio element. It's the browser's estimate of playback position, so timing can still drift and needs checking in each target browser.
+
+The old clock was still around for older playback paths and for the brief period before we could start counting samples. I removed it in November for 5.0.0. Until we have a sample position, we now just use the time elapsed since playback started.
+
+That commit touched 27 files. I added 188 lines and removed 1,172.
+
+There are still two timing issues worth mentioning. Unity rendering a sample and you hearing it through your speakers happen at slightly different times. There's an A/V Sync Offset setting to account for that delay.
+
+The other one is a little more annoying. Frame zero of the animation corresponds to the first sample of the reply. The first sample I can reliably identify in Unity is the first one I can hear.
+
+So if the reply starts with 100 milliseconds of silence, I can keep the mouth perfectly in sync with the wrong starting point for the entire sentence.

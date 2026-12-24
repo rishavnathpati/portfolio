@@ -1,26 +1,43 @@
 ---
-title: "The always-on clock that lasted seven seconds"
+title: "My OnePlus has an Always-On Display that stays on for 7 seconds"
 date: "2026-12-14"
-excerpt: "I tried four ways to get an all-day always-on display on a OnePlus Nord 6 over adb, and each one ended with the panel switching off seconds after I locked the phone."
+excerpt: "I wanted to check the time without having to tap on my phone. Somehow I ended up decompiling SystemUI."
 image: "/images/always-on-display-seven-seconds/cover.jpg"
-imageAlt: "A phone lies face up on a desk, its black screen showing a small clock drawn in blue, as a fingertip lifts away from the power button."
+imageAlt: "A phone on a desk shows a small blue clock as a fingertip lifts off the power button."
 ---
 
-I locked my OnePlus Nord 6, watched the always-on clock fade in, and counted. At about seven, the screen went black. The phone had just accepted a setting that was supposed to keep that clock up all day.
+So I have a OnePlus Nord 6 and for some reason, the only time the Always-On Display actually stays on is for a few seconds after I lock my phone or tap on the screen.
 
-The Nord 6 runs ColorOS 17, build CPH2793_17.0.0.100(EX01). Its always-on display only shows the clock for a few seconds after you lock the phone or tap it. I wanted the all-day mode I'd seen on other Nord phones, including the Nord 5, so I went looking for a hidden switch. I ran the hunt with an AI coding agent driving the phone over adb, so every attempt was a command, a lock and a log I could read afterwards.
+Which is funny because if I have to tap on my phone to check the time, I might as well just wake up the screen.
 
-## The setting saved and the panel still went dark
+The Nord 5 has an option to keep the clock visible throughout the day, so I was assuming the Nord 6 would have it as well.
 
-ColorOS keeps a lot of its display behaviour in Android's secure settings table, which you can write over adb without root. One guide pointed at a single key:
+Turns out it doesn't.
+
+Now I was curious if OnePlus had just hidden the option from the settings. Technically, if the functionality was already there, I should be able to enable it through ADB, right?
+
+So I connected my phone to my computer and had an AI coding agent try out a few things over ADB. It's the Android tool that lets you run commands on your phone from your computer.
+
+## Okay, this should be fairly simple
+
+I came across a guide that suggested changing a single value in Android's secure settings.
 
 ```sh
 adb shell settings put secure aod_display_mode 2
+```
+
+I checked if the value had actually changed.
+
+```sh
 adb shell settings get secure aod_display_mode
 # 2
 ```
 
-The phone kept the value. When I locked it, the clock appeared as usual. SystemUI's doze log, which records every display state change, showed what happened next:
+It had. So I locked my phone.
+
+The clock showed up and went off after 7 seconds.
+
+I checked the SystemUI logs to see what exactly was happening.
 
 ```text
 19:29:01.549 I DozeLog: Screen off, why=2
@@ -28,24 +45,62 @@ The phone kept the value. When I locked it, the clock appeared as usual. SystemU
 19:29:08.962 I DozeLog: Display state changed to OFF
 ```
 
-DOZE is the low-power state that draws the clock. Seven and a half seconds after the lock, the panel went to OFF.
+`DOZE` is the low power state in which the phone displays the clock. You can see the phone enter that state and then switch the display off completely.
 
-## Three more routes ended the same way
+I checked the setting again. It was still `2`.
 
-Next I tried the panoramic flags, which belong to the wallpaper-style display. I set `oplus_keyguard_panoramic_aod_support`, `oplus_keyguard_panoramic_aod_all_day_support` and `panoramic_aod_enable` to 1, with `Setting_AodState` at 2. Two seconds after locking the screen was in DOZE. Eight seconds later it was OFF.
+## So I tried a few more things
 
-Android's own `doze_always_on=1` gave a log that could have been a copy of the first one: `Screen off` at 19:30:56.596 and `Display state changed to OFF` at 19:31:03.573, just under seven seconds apart. The last attempt was a schedule from 00:00 to 23:59, written through `Setting_AodSetTimeBeginHour` and its three siblings, with `Setting_AodUserSetTime` on and `aod_display_mode` at 3. The panel was off within eleven seconds of the lock. Every write stuck, and every lock still ended in OFF.
+ColorOS has a panoramic Always-On Display mode which lets you use your wallpaper as part of the AOD. There's even a flag called `oplus_keyguard_panoramic_aod_all_day_support`.
 
-## One feature flag decides it
+I set it to 1 along with `oplus_keyguard_panoramic_aod_support` and `panoramic_aod_enable`, and set `Setting_AodState` to 2.
 
-So I pulled the AOD app and SystemUI off the phone and decompiled them with jadx. The phone's display feature list declares `oplus.software.display.video_mode_aod_support`, and SystemUI's debug dump on this unit reports `isVideoModeAodSupport: true`.
+Same thing. The display went off after a few seconds.
 
-That flag explains both halves of what I saw. The AOD settings app hides the all-day option whenever the phone has it, or has `oplus.software.disable_aod_all_day_mode`. In SystemUI, the same flag lets the clock time out even when AOD power saving is switched off, and power saving off is the state all-day mode depends on. My settings were being read. The code just never took the path that keeps the panel lit.
+I also tried Android's own `doze_always_on` setting. That lasted just under 7 seconds.
 
-A feature flag lives in a system partition, and adb can't change it. The overlay command that could fake a system resource refuses unless the caller is root. SystemUI does have a debug switch for all-day panoramic mode, but it only takes effect on debuggable builds, and this phone runs a `user` build with a locked bootloader.
+At this point I was thinking, what if I just schedule the Always-On Display to turn on at 12 AM and turn off at 11:59 PM? I would be missing out on a minute of AOD every day, which I was completely fine with.
 
-## It needs root, so I put everything back
+I set `aod_display_mode` to 3, enabled `Setting_AodUserSetTime` and entered the start and end times.
 
-The closest real fix I found is [ColorOS AOD Helper](https://github.com/GloamingCity/ColorOS-AOD-Helper), an LSPosed module that hooks the feature check and returns false for both flags. It needs root and LSPosed, and its author lists other ColorOS 17 phones as tested, not the Nord 6. My bootloader is locked, so I haven't tried it on this phone.
+It switched off within 11 seconds.
 
-Before I stopped, I set `Setting_AodEnableImmediate` and `Setting_AodUserSetTime` back to their original values, deleted the keys I had added, and checked that the normal always-on display was still enabled. It was. Without root, on this build, the clock still goes dark seconds after the lock.
+## What is the phone actually checking?
+
+By now I had tried four different ways of enabling essentially the same thing. Every single time, the phone saved the values I had set.
+
+So I pulled the Always-On Display app and SystemUI from my phone and decompiled them using JADX to see how they were handling these settings.
+
+I came across this particular feature flag.
+
+```text
+oplus.software.display.video_mode_aod_support
+```
+
+I checked the SystemUI debug dump on my phone.
+
+```text
+isVideoModeAodSupport: true
+```
+
+The interesting part is that the phone checks the same flag in two different places.
+
+The AOD app checks it before showing you the option to keep the display on throughout the day. If the flag is enabled, you don't get to see that option.
+
+But even if you change the setting manually, SystemUI checks the flag again. On my phone it could still turn the display off with AOD power saving disabled.
+
+So my initial assumption was partially correct. The option was there. I just hadn't accounted for the second check.
+
+## Can I just disable the flag?
+
+Well, the flag is defined in a system partition which I can't modify through ADB without root access. I tried overriding the system resource as well, and that required root too.
+
+I even found a debug option in SystemUI for all-day panoramic AOD. Unfortunately, that only works on debuggable builds. Mine is a retail device with a locked bootloader.
+
+There is actually an [LSPosed module](https://github.com/GloamingCity/ColorOS-AOD-Helper) that makes both the video mode check and a separate check for disabling all-day AOD return false. The developer has tested it on a few other devices running ColorOS 17. The Nord 6 isn't on that list, and I haven't tried it myself since it requires root.
+
+For reference, my phone is running ColorOS 17, build `CPH2793_17.0.0.100(EX01)`.
+
+So I reverted the settings I had changed, removed the additional keys and made sure the normal Always-On Display was still working.
+
+And yeah, I still have to tap on my phone to check the time.

@@ -530,26 +530,25 @@ main {
   }
 }
 
-/* Cover drawings are black ink on white. `.paper` is the sheet and `.ink` blends the
-   drawing's white away, so the lines sit on the sheet like ink on paper. */
+/* Only cover.jpg drawings use the paper effect. Keep game screenshots in full colour. */
 .paper {
   overflow: hidden;
   border: 1px solid var(--rule);
   background: var(--raised);
 }
 
-.ink {
+.paper img[src*="cover.jpg"] {
   mix-blend-mode: multiply;
 }
 
 /* In dark mode the sheet turns dark, the ink turns light, and the blue stays blue. */
-:root[data-theme="dark"] .ink {
+:root[data-theme="dark"] .paper img[src*="cover.jpg"] {
   filter: invert(1) hue-rotate(180deg);
   mix-blend-mode: screen;
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .ink {
+  :root:not([data-theme="light"]) .paper img[src*="cover.jpg"] {
     filter: invert(1) hue-rotate(180deg);
     mix-blend-mode: screen;
   }
@@ -778,7 +777,6 @@ main {
 
 .preview img {
   width: 100%;
-  aspect-ratio: 3 / 2;
 }
 
 /* ---------- Plates: illustrated cards ---------- */
@@ -801,8 +799,6 @@ main {
 
 .plate-art img {
   width: 100%;
-  aspect-ratio: 3 / 2;
-  object-fit: cover;
   transition: scale 800ms var(--ease);
 }
 
@@ -1102,6 +1098,7 @@ main {
 }
 
 .prose :not(pre) > code {
+  overflow-wrap: anywhere;
   border: 1px solid var(--rule);
   border-radius: 4px;
   background: var(--raised);

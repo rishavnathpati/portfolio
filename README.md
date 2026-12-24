@@ -83,10 +83,10 @@ title links to `url`, or to `repo` if there is no `url`.
 
 ## Covers
 
-A cover is a line drawing in black ink on a pure white background, 1536×1024 pixels (3:2), saved as
-`public/images/<slug>/cover.jpg`. One accent color is fine; the existing ones use blue. It must be
-a drawing and not a photo or a screenshot: the site blends the white away so the lines sit on the
-page, and in dark mode it inverts the drawing. Let the drawing fill most of the frame.
+Save a black line drawing on white as `public/images/<slug>/cover.jpg` at 1536×1024 pixels.
+The existing drawings use blue as an accent. The site blends the white away and inverts these
+drawings in dark mode. For a screenshot, use a descriptive filename such as `engine-27.webp`.
+The site reads its dimensions from the file and keeps the original colours in both themes.
 
 A cover appears at the top of its page, on cards, beside the pointer in the project and post
 lists, and in link previews. `imageAlt` is required whenever `image` is set.
@@ -149,6 +149,10 @@ Markdown goes here. Code fences are syntax highlighted.
 (see Covers); it is optional, but a post without one is listed on `/blog` with no picture. Reading time is
 worked out from the text. Posts are listed newest first and appear in `/feed.xml` and the sitemap
 without further steps.
+
+For a devlog, add `series` with the project slug and `part` with a number starting at 1.
+Link the posts in order from the project write-up. Each part links back to that page and to
+the adjacent parts. Posts published on the same day appear in part order.
 
 ## Editing everything else
 

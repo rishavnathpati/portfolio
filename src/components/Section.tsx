@@ -1,6 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
+import { imageDimensions } from '@/lib/content';
 
 // Every page shares one grid: a margin column for labels and facts, and the content column.
 // The classes are in globals.css.
@@ -30,8 +31,7 @@ export function Facts({ items }: { items: [string, ReactNode][] }) {
   );
 }
 
-// The top of a page: its title, whatever follows it, facts in the margin, and a cover
-// drawing on the right if there is one.
+// The top of a page: its title, whatever follows it, facts in the margin, and an optional cover on the right.
 export function PageIntro({
   title,
   name,
@@ -69,11 +69,9 @@ export function PageIntro({
             <Image
               src={image}
               alt={imageAlt ?? ''}
-              width={1536}
-              height={1024}
+              {...imageDimensions(image)}
               priority
               sizes="(min-width: 72rem) 30vw, calc(100vw - 2.5rem)"
-              className="ink"
             />
           </div>
         )}

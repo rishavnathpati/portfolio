@@ -1,7 +1,5 @@
-import fs from 'node:fs';
-import path from 'node:path';
 import { isValidElement, type ComponentProps, type ReactNode } from 'react';
-import { imageSize } from 'image-size';
+import { imageDimensions } from '@/lib/content';
 import Image from 'next/image';
 import { MDXRemote } from 'next-mdx-remote/rsc';
 import rehypePrettyCode from 'rehype-pretty-code';
@@ -37,14 +35,12 @@ function Shots({ children }: { children: ReactNode }) {
 // A screenshot with a line under it that says what to look at. The file's own size is read
 // at build time, so the page keeps room for it and phones get a smaller copy.
 function Figure({ src, alt, caption }: { src: string; alt: string; caption: string }) {
-  const { width, height } = imageSize(fs.readFileSync(path.join(process.cwd(), 'public', src)));
   return (
     <figure>
       <Image
         src={src}
         alt={alt}
-        width={width}
-        height={height}
+        {...imageDimensions(src)}
         sizes="(min-width: 90rem) 68rem, (min-width: 56rem) 80vw, 100vw"
       />
       <figcaption>{caption}</figcaption>

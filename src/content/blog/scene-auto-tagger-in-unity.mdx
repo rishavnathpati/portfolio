@@ -1,57 +1,122 @@
 ---
-title: "Teaching a Unity character what's in the room"
+title: "Why did the AI think all three chairs were tables?"
 date: "2026-12-14"
-excerpt: "What broke when I brought Convai's Scene Auto Tagger from Unreal into Unity, from a URP render request that skipped exposure to a black Scene view capture, and how often the vision model got an object right."
+excerpt: "I was testing a tool that tells a Convai character what's in a Unity scene. I probably should've checked which side of the chair I was showing it."
 image: "/images/scene-auto-tagger-in-unity/cover.jpg"
-imageAlt: "A small camera on a tripod points at a lone wooden chair, with two blue lines marking its field of view from the lens to the chair."
+imageAlt: "A camera on a tripod points at a wooden chair."
 ---
 
-A desktop monitor on a test desk kept failing with "too dark". The tool is supposed to handle that: when a capture comes out dim, it renders the object again with more exposure and keeps the most readable image. In URP every one of those renders came out with the same pixels. The exposure value changed, and the picture didn't.
+What would you call this?
 
-The tool is the Scene Auto Tagger, under Convai → Scene Auto Tagger in Convai's Unity SDK. It finds the objects in a scene, renders each one alone from several angles, picks the best view, and sends it to Convai Vision for a name and a description. The developer reviews the suggestions, retakes the bad ones, and applies the rest as World Object metadata, which is what a Convai character is told about its surroundings. Apply is one Undo step and never overwrites a description someone wrote by hand. Convai's Unreal plugin had the tagger first. I brought it to Unity, where it was added in 4.6.1 in September 2026, and it's in the current release, 5.0.0 from November. A native C++ library bundled with the package plans the camera views and scores them. Rendering, lighting recovery, the review window and Apply are Unity code. Most of that code was written by AI coding agents that I directed.
+<Shots>
 
-## A single-camera render skips the volume update
+![The first image sent for analysis shows a brown rectangle with two narrow legs sticking out below it.](/images/scene-auto-tagger-in-unity/chair-back.png)
 
-Each object is copied into an editor preview scene with its own disabled camera, and the tagger renders it into a render texture on request. In URP the call for that is `UniversalRenderPipeline.SingleCameraRequest`. Exposure goes through post-processing: a global volume with a Color Adjustments override, whose post-exposure the recovery steps raise.
+</Shots>
 
-When URP renders its cameras normally, it updates the volume stack for each camera from that camera's position and layer mask. A single-camera request doesn't. The stack keeps whatever the last normal render left in it, so the capture picked up another camera's post effects, and the capture volume's exposure never reached the image. Every recovery step rendered the same picture, and the monitor stayed "too dark".
+Convai Vision called it a wooden table.
 
-So the adapter now does the update itself. Each capture camera gets its own volume stack:
+Now look at the same object from a slightly different angle.
+
+<Shots>
+
+![The same model from the front, with the seat and the back of an oak chair clearly visible.](/images/scene-auto-tagger-in-unity/chair-front.png)
+
+</Shots>
+
+Yeah, it's a chair.
+
+I had three chairs in my test scene and somehow we'd managed to take a picture of every single one of them from behind.
+
+## Why was I taking pictures of chairs?
+
+Say you're setting up a character in Unity and you want them to know what's around them. You can go through the scene, give each object a readable name and write a short description of it.
+
+That's fine for the three chairs. Now imagine doing it for the entire room.
+
+We already had a Scene Auto Tagger in our Unreal plugin. I worked on bringing it to Convai's Unity SDK, with AI coding agents writing most of the implementation under my direction. We added it in 4.6.1 in September.
+
+You open **Convai → Scene Auto Tagger** and it finds the objects in your scene. It renders each object separately from a few angles, picks a view and sends it to Convai Vision for a name and description.
+
+A native C++ library plans the camera angles and scores the images. On the Unity side we handle the rendering, the review window and applying the descriptions to the scene.
+
+I was expecting to spend a fair bit of time getting the model to describe things correctly. I ended up spending quite a bit of it getting Unity to take the picture.
+
+## I kept increasing the exposure and nothing changed
+
+There was a monitor on the desk that kept coming back as too dark.
+
+We already had a way to handle this. Render the object again at a higher exposure and keep the most readable image. I checked the exposure values and they were increasing.
+
+Then I compared the actual pixels. They were identical.
+
+In Unity's Universal Render Pipeline (URP), we were rendering a single camera on demand using `UniversalRenderPipeline.SingleCameraRequest`. Normally, before rendering a camera, Unity works out which post-processing settings apply to it. That collection of settings is called the volume stack.
+
+The single-camera request was picking up the stack left behind by the previous render. So I could change the exposure on the capture volume as much as I wanted. The camera wasn't using it.
+
+We gave the capture camera its own stack and updated it before submitting the request. Here's the relevant bit, simplified.
 
 ```csharp
 VolumeStack previous = volumes.stack;
-volumes.Update(stack, data.volumeTrigger, data.volumeLayerMask);
-volumes.stack = stack;
-RenderPipeline.SubmitRenderRequest(camera, request);
-// finally: put the previous stack back and disable the capture volume
+try
+{
+    volumes.Update(stack, data.volumeTrigger, data.volumeLayerMask);
+    volumes.stack = stack;
+    RenderPipeline.SubmitRenderRequest(camera, request);
+}
+finally
+{
+    volumes.stack = previous;
+}
 ```
 
-The capture volume is global at the highest priority, which makes it dangerous to the rest of the editor. My first version left it on the default layer, and while the tagger's camera view was open it shifted the exposure of my own Scene and Game views too. Now it's enabled only for the length of one render, it sits on a layer that none of the scene's own volumes use, and the capture camera's volume mask sees only that layer. That has a cost: a project that puts volumes on every layer from 8 to 31 leaves no free layer, and capture refuses to start. HDRP needed its own adapter and its own exposure fixes.
+The monitor was finally visible. We also got the name right.
 
-With the stack in place the recovery steps changed the pixels, and the monitor came back readable and correctly named.
+The only issue was that opening the camera view in the tagger was now changing the exposure of my Scene and Game views as well.
 
-## The Scene view capture came back black
+I'd put a global volume with the highest priority on the default layer.
 
-Before tagging, a developer can press Draft From Scene View. It sends one image of the Scene view to Convai Vision and fills in a short scene description, the guidance the tagger then uses as context when it analyses each object.
+So now we find a layer that no other volume in the scene uses, let only the capture camera pick up that volume and enable it just for the render. If the project's already using every layer from 8 to 31 for volumes, we can't start the capture. HDRP, Unity's High Definition Render Pipeline, needed its own fix.
 
-The obvious source for that image is the Scene view camera's own render target, which already holds the frame on screen. It's only reliable inside the Scene view's own render loop. Read from a button handler while another window covers the Scene view, or before it repaints, it's stale or cleared, and the tool sent the vision model a black image to describe.
+## The Scene view looked fine on my screen
 
-The draft now renders its own frames. It renders the Scene view camera through the same pipeline adapter for three editor frames into a temporary texture with the camera's aspect ratio, reads it back from the GPU, and refuses an image where no colour channel anywhere rises above 8 out of 255. That also refuses a scene that really is that dark, which I'd rather report than send. After the change the draft described the test scene correctly.
+There's also a button called **Draft From Scene View**. It takes a picture of the whole scene and asks Vision to write a short description. We use that as context while analysing the individual objects.
 
-## Ten of fourteen on the first pass
+On my screen I could see the entire scene. The image we sent to Vision was black.
 
-To see how good the names were, I set up a scene with 14 props: two identical chairs and a third mirrored and stretched, a table, a bench, a bookcase, a floor lamp, a plant, a monitor, a framed picture, a black kettle, a glass bottle, a wall clock and a stack of books. A plain blue sphere was added by hand. They're simple authored meshes, not production art. The run was in September, before 4.6.1 shipped, on one Mac with URP.
+We were reading the texture the Scene view camera had already rendered into. If another window was covering the Scene view, or it hadn't repainted yet, we could end up reading an old frame or an empty texture.
 
-| | Objects |
-|---|---|
-| Right type on the automatic pass | 10 of 14 |
-| Right type, with no invented details | 8 of 14 |
-| Correct after review | 15 of 15, sphere included |
+So we render the Scene view camera ourselves over three Editor frames, keeping the same aspect ratio. Before sending the image, we check if any colour channel in any pixel goes above 8 out of 255.
 
-The three chairs were captured from behind and misread. The table was photographed from straight above and described as a tabletop. The bottle's description invented a liquid inside it, and the clock's invented a time. Retaking the chairs from the front fixed them, a correction note fixed the bottle, and I deleted the time from the clock by hand.
+A genuinely dark scene can fail that check too. I'd rather tell you that we couldn't get a usable picture than ask the model to describe a black screen.
 
-The table was the stubborn one. Automatic recapture picked the overhead view again. Only a view I set in the camera editor, plus a note asking for the whole object, produced a brown wooden table with four straight legs. The same run turned up a bug in that camera editor: a straight-down capture couldn't be tilted in that editor, because the rotation axis came from a cross product that is zero at exactly that angle. In 5.0, when the native library picks a view from almost straight above or below and a side view scores within 0.03 of it, the tagger takes the side view, except for objects that are meant to be captured face-on, such as pictures and panels. The numbers above are from before that change.
+## How many did it get right?
 
-## Someone still has to look at every picture
+I tried this in September on one Mac, with 14 simple props in a URP scene. Two of the chairs were identical. The third was mirrored and stretched.
 
-A vision model can only describe what's in the frame. A high confidence score didn't make a hidden chair seat or a table's legs visible, and it didn't stop the model from giving the clock a time it wasn't showing. So nothing reaches the scene until the developer presses Apply, and the window puts each image next to its text so it can be checked first. On that test scene, six of the fourteen props needed a person before their description was true.
+On the first pass, it got the type of object right for 10 out of 14. Only 8 of those 14 descriptions were accurate all the way through. It put liquid inside an empty glass bottle and gave the wall clock the wrong time.
+
+The three chairs were easy enough to fix once I saw the pictures. The actual table took a little more work.
+
+<Shots>
+
+![The dining table seen directly from above, with only the rectangular top visible.](/images/scene-auto-tagger-in-unity/table-top.png)
+![The same table at an angle that shows the tabletop and its legs.](/images/scene-auto-tagger-in-unity/table-side.png)
+
+</Shots>
+
+I asked the tagger to take another picture. It picked the overhead view again.
+
+So I opened the camera editor to tilt the camera myself. And I couldn't.
+
+We were calculating the axis to rotate around using a cross product. When the camera pointed straight down, the two vectors lined up and the result was zero. The one angle I needed to change was the one angle I couldn't rotate away from.
+
+Once I could adjust the view, I added a note asking it to describe the whole object. I finally got a brown wooden table with four straight legs.
+
+In 5.0, if the winning view is almost directly above or below the object and a side view scores within 0.03 of it, we prefer the side view. We make exceptions for things like pictures and panels. The figures above are from before that change.
+
+After the retakes, a correction note for the bottle and a manual edit to the clock, all 14 descriptions were correct. I'd also added a blue sphere by hand, which brought the final count to 15.
+
+When you review the results, you get to see each description next to the exact picture we sent. Nothing goes into the scene until you click **Apply**. It leaves descriptions you've written yourself alone, and you can undo the whole operation in one go.
+
+I'd have spent a lot longer trying to figure out what was wrong with the chair if I'd only seen the text.

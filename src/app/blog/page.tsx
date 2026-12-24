@@ -5,7 +5,8 @@ import { pageMetadata } from '@/lib/config/metadata';
 import { getPosts } from '@/lib/content';
 import { formatDate } from '@/lib/formatters';
 
-const description = 'Working notes on AI NPCs, Unity tooling, VR experiments, and my development setup.';
+const description =
+  "I'm making a firefighter game for Android. I also write about talking characters in Unity and the things I end up trying on my phone.";
 
 export const metadata = pageMetadata('Blog', description, '/blog');
 

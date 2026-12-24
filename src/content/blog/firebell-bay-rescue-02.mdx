@@ -1,0 +1,79 @@
+---
+title: "Firebell Bay Rescue #2: I made two bots play every level"
+date: "2026-12-24"
+series: "firebell-bay-rescue"
+part: 2
+excerpt: "I gave both of them the same building. One collapsed after rescuing four people. The other managed to get exactly one person out."
+image: "/images/firebell-bay-rescue/briefing.webp"
+imageAlt: "The early Laundromat briefing shows a generated floor plan, difficulty 5, four people to rescue and a 3 minute 15 second limit."
+---
+
+If you and I are both playing at difficulty 7 and I get a building that's considerably easier than yours, what exactly does the 7 mean?
+
+I could give both of us the same number of rooms, the same number of people to rescue and even the same number of rooms filled with smoke.
+
+Except in my building, the smoke is in a room at the end of a corridor. In yours, it's in the corridor.
+
+You have to go through it every single time you bring someone out.
+
+<Figure src="/images/firebell-bay-rescue/toxic-room.jpg" alt="In the early top-down game a firefighter stands in an orange striped room. The air indicator reads 96% and Toxic. A small floor plan is visible in the corner." caption="An early Android build. The stripes tell you the air in the room is toxic. The 96% at the top left is how much air I have left." />
+
+## Can someone actually finish this level?
+
+Before building the new rooms in Unity, I had the generator and the air simulation running in a little .NET console application. So I could generate a building, have two bots play through it and compare how they did without even opening Unity.
+
+The first bot is fairly careful. It looks at the air in each room when figuring out how to get to someone. It'll wait at a doorway for up to 15 seconds for the air to mix. If there's a window in a toxic room, it'll try to break it before picking someone up. If three people nearby can walk, it'll try to bring all three back together. Between trips it rests at the engine until it's back up to at least 80 health.
+
+The second one goes for the nearest person, gets them out and goes back in for the next one. It can open doors and kick them in if they're jammed, but it completely ignores the air.
+
+Also, both bots know where everyone is. You and I would actually have to look for them. So I added 10 seconds of searching per person to the second bot and made its routes 30% longer than necessary.
+
+I didn't have any player data to say those were the right numbers. I just didn't want to approve a level solely because someone who knew the entire floor plan could finish it.
+
+## Here's what happened with seed 12
+
+A seed is the number I give the generator so I can get the same building back later. For this run, both the seed and the difficulty happened to be 12.
+
+On the first attempt, the careful bot got four people out and collapsed 175 seconds into the rescue. The other one collapsed after 75 seconds with one person out.
+
+The generator kept trying. On attempt nine, the careful bot got everyone out in 294 seconds. At its worst it still had 50 health left.
+
+Both buildings came from the same difficulty settings.
+
+To compare them, I took the careful bot's time and added half a second for every point of health it lost. So if two rescues took the same amount of time, the one where the firefighter barely made it back counted as harder.
+
+I ran 500 seeds per difficulty. I took the middle score from the buildings that passed both rescue checks below and used it as the target. So for each new building, I had three questions.
+
+- Did the careful bot finish without ever dropping below 25 health?
+- Could the other bot rescue 60% of the people, enough for one star, before 85% of the time was up?
+- Was the careful bot's score within 10% of the target?
+
+If the score was off, the generator could adjust how much smoke the rooms were producing and try again, up to four times. If that didn't work, I'd move the hazards around and eventually try a different floor plan.
+
+I capped it at six sets of hazards on each of four floor plans. Otherwise you could spend quite a bit of time looking at the dispatch screen waiting for me to find you a building.
+
+## 12 buildings didn't make it
+
+I tried 100 seeds at each of 24 difficulty levels. Out of 2,400 buildings, 2,388 landed within the range I wanted.
+
+All 12 misses were at difficulty 18 or higher. For nine of them there was still a playable option outside that range. For the other three, none of the attempts passed both safety checks. In that case the game drops down a difficulty and generates another building.
+
+Depending on the difficulty, the median time to generate a building on my Mac ranged from 0.2 to 46 milliseconds. The slowest one took 215 milliseconds.
+
+I also used the careful bot's time to set the timer for each building. You got twice its time plus a minute to finish. For three stars you had to get everyone out in 1.4 times its time plus 30 seconds, rounded up to the next five seconds.
+
+Whether that's a reasonable amount of time for an actual person is a separate question. I still needed someone to play it without knowing where the survivors were.
+
+## I wanted to be able to send you the same building
+
+For the Daily Call, the idea was that everyone playing on the same day would get the same rescue. We use the date in UTC to pick the seed.
+
+There's a small complication here. If two devices round the air calculation slightly differently, after a few thousand updates one bot could make a different decision. You could end up keeping attempt eight while I kept attempt nine.
+
+I didn't know if that would actually happen with Unity's compiler. It was easier to take the rounding difference out of the equation.
+
+So the simulation uses whole numbers. A second is 10 ticks, a metre is 1,000 millimetres and perfectly fresh air is 65,536. Each stage of generation also gets its own sequence of random numbers.
+
+I kept the simulation in a separate C# assembly with no dependency on Unity. I even have tests that look for any floating point numbers I might have accidentally introduced. Another one generates 18 reference buildings and compares their fingerprints with the ones from the console version, down to the last bit.
+
+At this point I could get two bots to play the game. Getting it to work with two thumbs turned out to be a different problem.

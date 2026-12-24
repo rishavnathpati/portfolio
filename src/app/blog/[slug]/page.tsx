@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Contents, Mdx } from '@/components/mdx';
@@ -34,8 +35,25 @@ export default async function PostPage({ params }: Props) {
   if (index < 0) notFound();
 
   const post = posts[index];
-  // Posts are sorted newest first, so the next one in the list was written earlier.
+  const series = post.series
+    ? posts.filter((item) => item.series === post.series).sort((a, b) => (a.part ?? 0) - (b.part ?? 0))
+    : [];
+  const position = series.indexOf(post);
+  const previous = series[position - 1];
+  const next = series[position + 1];
   const earlier = posts[index + 1];
+  const facts: [string, ReactNode][] = [
+    ['Published', <time key="date" dateTime={post.date}>{formatDate(post.date)}</time>],
+    ['Reading time', `${post.minutes} min`],
+  ];
+  if (post.series) {
+    facts.push([
+      'Devlog',
+      <Link key="series" className="link" href={`/projects/${post.series}`}>
+        Part {post.part} of {series.length}
+      </Link>,
+    ]);
+  }
 
   return (
     <article>
@@ -44,15 +62,7 @@ export default async function PostPage({ params }: Props) {
         back={{ href: '/blog', label: 'Blog' }}
         image={post.image}
         imageAlt={post.imageAlt}
-        facts={[
-          [
-            'Published',
-            <time key="date" dateTime={post.date}>
-              {formatDate(post.date)}
-            </time>,
-          ],
-          ['Reading time', `${post.minutes} min`],
-        ]}
+        facts={facts}
       >
         <p className="lede">{post.excerpt}</p>
       </PageIntro>
@@ -63,7 +73,27 @@ export default async function PostPage({ params }: Props) {
         </div>
       </Section>
 
-      {earlier && (
+      {post.series ? (
+        <Section rail={<p className="mono muted">{next ? 'Next in the devlog' : 'Devlog'}</p>}>
+          <nav aria-label="Devlog" className="flow">
+            {next && (
+              <Link className="mail" href={`/blog/${next.slug}`}>
+                {next.title} <span aria-hidden="true">→</span>
+              </Link>
+            )}
+            <ul className="links">
+              {previous && (
+                <li>
+                  <Link className="link" href={`/blog/${previous.slug}`}>← Part {previous.part}</Link>
+                </li>
+              )}
+              <li>
+                <Link className="link" href={`/projects/${post.series}`}>All parts</Link>
+              </li>
+            </ul>
+          </nav>
+        </Section>
+      ) : earlier && (
         <Section rail={<p className="mono muted">Earlier post</p>}>
           <Link href={`/blog/${earlier.slug}`} className="mail">
             {earlier.title}{' '}

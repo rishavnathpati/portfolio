@@ -1,6 +1,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import matter from 'gray-matter';
+import { imageSize } from 'image-size';
+
+export function imageDimensions(src: string) {
+  const { width, height } = imageSize(fs.readFileSync(path.join(process.cwd(), 'public', src)));
+  return { width, height };
+}
 
 // Blog posts and project write-ups are MDX files under src/content. The file name is the URL slug.
 
@@ -9,6 +15,8 @@ export interface Post {
   title: string;
   date: string; // YYYY-MM-DD
   excerpt: string;
+  series?: string; // Slug of the project that lists the parts.
+  part?: number;
   image?: string;
   imageAlt?: string;
   minutes: number;
@@ -57,6 +65,12 @@ export function getPosts(): Post[] {
   return readFiles('blog')
     .map(({ slug, data, content, require }) => {
       ['title', 'excerpt', ...(data.image ? ['imageAlt'] : [])].forEach(require);
+      if (data.series || data.part !== undefined) {
+        require('series');
+        if (!Number.isInteger(data.part) || data.part < 1) {
+          throw new Error(`src/content/blog/${slug}.mdx: part must be a positive integer`);
+        }
+      }
       // YAML turns an unquoted date into a Date and a quoted one into a string; accept both.
       const date = new Date(data.date);
       if (Number.isNaN(date.getTime())) {
@@ -67,13 +81,15 @@ export function getPosts(): Post[] {
         title: data.title,
         date: date.toISOString().slice(0, 10),
         excerpt: data.excerpt,
+        series: data.series,
+        part: data.part,
         image: data.image,
         imageAlt: data.imageAlt,
         minutes: Math.max(1, Math.round(content.split(/\s+/).length / 220)),
         content,
       };
     })
-    .sort((a, b) => b.date.localeCompare(a.date));
+    .sort((a, b) => b.date.localeCompare(a.date) || (a.part ?? 0) - (b.part ?? 0));
 }
 
 // Featured first, then newest first.

@@ -1,0 +1,74 @@
+---
+title: "Firebell Bay Rescue #3: I let go of the joystick and kept walking"
+date: "2026-12-24"
+series: "firebell-bay-rescue"
+part: 3
+excerpt: "I was moving with one thumb and aiming with the other. Unity was also picking up a pen. I wasn't using a pen."
+image: "/images/firebell-bay-rescue/pickup.webp"
+imageAlt: "In the early Android game, the firefighter stands beside someone on the floor. A Hold to pick up prompt sits between two on-screen sticks."
+---
+
+By the 13th of December, I had a version of the game you could play on Android.
+
+You could start a call, walk into a building, follow the sound of someone coughing, find them with your torch and get them back to the fire engine. If they could walk, they'd follow you. Otherwise you had to pick them up and carry them out.
+
+I had two joysticks on the screen. You'd use your left thumb to move and your right thumb to point the torch.
+
+Now try walking in one direction and looking in another. On the Android 16 emulator, sometimes both sticks would just sit there in the middle.
+
+## My first fix lasted about five minutes
+
+I thought Android was reporting the first touch a second time as a mouse click. So I filtered out the mouse input and tried again.
+
+Both sticks moved.
+
+I lifted my left thumb and the firefighter started walking towards my right thumb.
+
+I'd have missed the problem if I'd only checked whether both sticks moved. I had to check what happened when I let go of one of them as well.
+
+So I looked at the actual input events Unity was receiving. Along with the first finger touching the screen, there was a pen press at the same position.
+
+I wasn't using a pen.
+
+Unity was treating the pen as another pointer. If it happened to grab the movement joystick first, the joystick would follow the pen. And when I lifted my left thumb, the pen position jumped to the only finger still on the screen.
+
+As far as Unity was concerned, I'd just dragged the movement joystick halfway across the phone.
+
+## One tap was also clicking twice
+
+I had a test that let go of the movement stick while keeping the other one pressed. I expected the movement to go back to zero. I got full speed to the right.
+
+Another test tapped a button once and counted two clicks.
+
+I removed the mouse fix. On Android touchscreens, the game now keeps a separate pointer for each touch and ignores the pen tip for UI clicks.
+
+```csharp
+module.pointerBehavior = UIPointerBehavior.AllPointersAsIs;
+click?.action.ApplyBindingOverride(string.Empty, path: "<Pen>/tip");
+```
+
+We apply that to the game's own UI action. The desktop controls and the shared input settings stay as they were. The tradeoff is that a stylus which only sends pen events can't press these buttons on Android.
+
+I checked the timestamps while writing this. The mouse fix went in at 3:33 AM. The pen fix went in at 3:38 AM.
+
+## Getting the game onto my phone
+
+The updated build passed four two-thumb gestures on three emulators, including an Android 8 phone and a tablet with 16 KB memory pages. I still don't know if my actual phone ever sent that duplicate pen event.
+
+<Figure src="/images/firebell-bay-rescue/oneplus.jpg" alt="A survivor follows the firefighter out of a doorway towards the rescue circle beside the engine. The left joystick is held down and the right one is centred." caption="The December 13 build on my OnePlus Nord 6. Both sticks are visible here. This is the old control layout." />
+
+I also had a career mode with 12 calls by then. I quite liked the idea of teaching you something in one building and giving you a reason to use it in the next one.
+
+In Laundromat, you learn to open a room to the outside so the smoke clears. In Two Kitchens, you have to start closing doors because the smoke is getting into a room you'd like to keep clean.
+
+Then you get an axe. You can go through a jammed door in one swing.
+
+Good luck closing it afterwards.
+
+<Figure src="/images/firebell-bay-rescue/career.webp" alt="The original career map runs from First Shift to The Warehouse. Laundromat is selected, with Two Kitchens and Old Offices up next." caption="The entire career at the time. The Warehouse was the last call, and you could keep playing in Endless." />
+
+Around the same time I dropped the name *Toxic Run*. The game became *Firebell Bay Rescue*. I kept the Android package name, so I could install it over the previous version on my OnePlus and keep my save.
+
+I now had a game with a town in the name. If you asked me what was in that town, I could show you 12 buildings and tell you how many people needed rescuing in each one.
+
+I couldn't really tell you anything about the people.

@@ -1,62 +1,37 @@
 ---
 title: "Firebell Bay Rescue"
-summary: "A top-down firefighter rescue game for Android with generated buildings. Two simulated rescuers play every building first, and the game keeps one whose cost matches its difficulty."
+summary: "An Android game about finding people in dark buildings and getting them out. It started with a game jam, a torch and a very small grey capsule."
 year: 2026
 group: "Games"
 kind: "Mobile game for Android"
-status: "1.0.0 release candidate, no public build yet"
+status: "In development, no public build yet"
 stack: ["Unity 6", "C#", "URP", "Input System", "Android"]
 featured: true
 image: "/images/firebell-bay-rescue/cover.jpg"
-imageAlt: "A firefighter carries a survivor out through a doorway of a dark floor plan, with a blue ribbon of fresh air flowing in through the open door."
+imageAlt: "A firefighter carries a survivor through a doorway as fresh air flows into the room."
 ---
 
-At difficulty 12, the first building the generator rolls for seed 12 fails. The bot that rescues carefully collapses 175 seconds in, with four people out. The sloppier bot collapses after 75 seconds with one. The game never shows that building. For that seed it keeps the ninth roll, where the careful bot finishes in 294 seconds and never drops below 50 HP.
+Say you're carrying someone out of a building and you hear another person coughing in the room next to you. You're almost at the exit. Do you put the person down and go check, or get them out first and come back?
 
-Firebell Bay Rescue is a top-down rescue game. The building is dark except for your torch, some rooms are full of toxic smoke, and you open doors and break windows to let fresh air in while you find people and lead or carry them out. It began as a small game-jam prototype I made with a collaborator in February 2025. In December 2026 I rebuilt it from scratch in Unity 6 as an Android game, with twelve career calls, an endless mode and a Daily Call. I built it with AI coding agents. I set the design and the rules for fairness, and I reviewed what they built.
+I've been trying to make a game around that one decision.
 
-<Figure src="/images/firebell-bay-rescue/toxic-room.jpg" alt="A firefighter stands in a small room crossed by orange diagonal stripes, the only lit space in a black screen. The air gauge reads 96 percent with a Toxic label, the timer reads 2:49, and a minimap in the corner shows the generated floor plan with the current room hatched." caption="Toxic air is drawn as diagonal stripes so it reads on any floor. The minimap at the top right is the generated floor plan; the striped cell is the room the firefighter is in." />
+## The devlog
 
-## Two buildings at the same difficulty should be equally hard
+I started this with a collaborator at a game jam in February 2025. In December 2026 I picked it up again and rebuilt it in Unity 6. I worked out the design and the rules for the game, directed AI coding agents through much of the implementation and reviewed what we built.
 
-Every player who opens the Daily Call on a given UTC date gets the same seed, and career calls are seeded too. I wanted a player at difficulty 7 to face the same amount of work as anyone else at difficulty 7, whatever building they got, so nobody could fairly say their building was the hard one.
+1. [A capsule with a torch](/blog/firebell-bay-rescue-01). What we wanted to make at the jam, what we actually managed to build and why I came back to it almost two years later.
+2. [I made two bots play every level](/blog/firebell-bay-rescue-02). How I tried to make two completely different buildings feel equally difficult.
+3. [I let go of the joystick and kept walking](/blog/firebell-bay-rescue-03). Getting the first 12 calls onto Android and figuring out why Unity thought I was playing with a pen.
+4. [What happens to the people you rescue?](/blog/firebell-bay-rescue-04) How a couple of empty seats at a supper club connect three rescues in a town with 60 addresses.
 
-The obvious way is to tune the generator's inputs per difficulty: room count, how deep survivors sit, how many toxic sources there are and how strong. That doesn't bound the result, because those inputs compound. A toxic room next to the only corridor costs far more than the same room in a dead end, and a survivor behind a jammed door costs more again. The seed 12 building above came from the same difficulty-12 settings as the one the game kept. The only check I trusted was to play each building before keeping it.
+## Where the game is now
 
-## Every candidate is played twice before anyone sees it
+<Figure src="/images/firebell-bay-rescue/market-stalls.webp" alt="The firefighter arrives at Market Stalls. Engine 27 is parked beside the marked rescue circle and the counter shows four people still inside." caption="Arriving at Market Stalls in the December 23 build, captured in the Unity Editor with touch controls." />
 
-Two simulated rescuers play each candidate on the game's own air simulation. The careful rescuer plans its route with Dijkstra's shortest-path search over the doorways, weighting toxic rooms by how bad their air is right now. It waits up to 15 seconds in a doorway for air to mix, breaks a window in a toxic room before picking someone up, and rests at the truck until it's back to 80 HP. The casual rescuer opens and kicks doors on its way like the careful one, and does none of the rest. It takes one person per trip, nearest first, ignores the air, walks paths 30% longer than needed and spends 10 seconds searching for each survivor.
+You can drive Engine 27 to a call, search a building with your torch and lead or carry people back out. If the way back fills up with smoke, you can break a window to let fresh air in or shut a door to keep the next room clear.
 
-The building's cost is the careful rescuer's time plus half a second for every HP it lost. A building is kept only if:
+The first 12 calls teach you the basics. There's a story across six districts, optional calls, a Daily Call and an Endless mode. Between rescues you can work on the engine at Jo's Garage and do small jobs for the neighbours.
 
-- its cost is within ±10% of the target for its difficulty,
-- the careful rescuer never collapses and never drops below 25 HP,
-- the casual rescuer gets 60% of the survivors out, the number a player needs for one star, before 85% of the time limit has gone.
+<Figure src="/images/firebell-bay-rescue/station.webp" alt="Engine 27 is parked outside the fire station with neighbours, a dog and the crew around it. The next call is Harbour Blackout." caption="Back at the station before Harbour Blackout. A few of the people you helped earlier have turned up outside." />
 
-The target for each difficulty comes from a 500-seed calibration run: it is the median cost of the buildings that met the last two limits. A building that misses gets its toxic sources rescaled towards the target, up to four times, before the generator rolls new hazards. It tries six hazard rolls on a floor plan and up to four floor plans, 24 rolls in all. If none lands in the band, it keeps the closest building that met the other two limits. If none met those either, it generates the building for the difficulty below.
-
-The timer and the stars come from the kept building's own careful time: the limit is twice that time plus a minute, and three stars need 1.4 times it plus 30 seconds, both rounded up to 5 seconds. Three stars also need everyone out. Scaling the clock to each building is meant to stop the spread left inside the ±10% band from becoming a spread in how hard the stars are.
-
-Before porting it to Unity, I had the whole generator written as a plain .NET 9 console program. In the run I kept, 100 seeds at each of 24 difficulties, 2,388 of the 2,400 buildings landed in the band. The other twelve were all at difficulty 18 or above, and for three of them no roll met the limits at all. The hardest difficulties used all 24 rolls on some seeds. The price is generation time, since every roll runs both rescuers to the end: on my Mac the median was 0.2 to 46 ms depending on difficulty, and the slowest building took 215 ms. The game generates behind a dispatch screen.
-
-## The outcome maths has no floating point
-
-A shared Daily Call only works if the same seed builds the same building on every device. Unity's IL2CPP compiles C# to C++, and the C++ compiler is allowed to fuse a multiply and an add into one instruction on one processor and not on another. The rounding then differs in the last bit, and a simulation that runs thousands of ticks can amplify that into a different building. I couldn't confirm that Unity's toolchain does this. Integers remove the question, so I made every number that decides an outcome an integer.
-
-Air in each room is a 16.16 fixed-point value, where 65,536 means perfectly fresh. Health is in thousandths of an HP, time in 0.1-second ticks, distance in millimetres. The random numbers come from PCG32, with a separate stream for each stage of generation, so a stage added later doesn't shift the random draws of the stages already there.
-
-The core assembly has no reference to the Unity engine, and one test scans its types by reflection for `float`, `double` or `decimal` while another searches its source text for them. A third rebuilds 18 reference buildings and compares their fingerprints with the console prototype's output, bit for bit.
-
-## Each finger also arrived as a pen
-
-The game is played with two thumbs: a movement stick on the left and an aim stick on the right. On an Android 16 emulator, moving both at once could leave the sticks centred. A first fix assumed Android was reporting the first finger a second time as a mouse and filtered that mouse out. With that fix in place, both sticks moved, but lifting the movement thumb first sent the firefighter walking towards the aiming thumb.
-
-A trace of the input events showed what was really arriving: a duplicate pen press for the first finger. Unity's UI input treats that pen as another pointer, so it sometimes claimed the movement stick first. When the first finger lifted, the pen jumped to the finger that was still down, and the movement stick read a drag all the way across the screen. The failing test measured full-speed movement to the right after the movement thumb was released, and a second test counted two clicks for a single tap.
-
-The fix landed about five minutes after the wrong one. It removes the mouse filter. On Android touchscreens it keeps a separate pointer record for every touch and unbinds the pen tip from the game's own UI click action, leaving the shared input asset and the desktop controls alone. In exchange, a stylus that reports only pen events can't press the game's buttons on Android. After the fix, the installed release passed four two-thumb gestures on three emulators: a phone on Android 16, a phone on Android 8 and a tablet with 16 KB memory pages.
-
-<Figure src="/images/firebell-bay-rescue/oneplus.jpg" alt="A phone screenshot of a rescue near the exit. The movement stick on the left is pushed down, the aim stick sits at the lower right, and a survivor follows the firefighter through a doorway towards a striped circle by the red fire engine." caption="The 1.0.0 build on a OnePlus Nord 6. Both sticks are on screen at once: movement on the left, aim on the right." />
-
-## No person has tested the balance
-
-Every balance number on this page comes from simulated rescuers. The emulator rescues, played through the release touch controls, checked the controls and the flow of a call. They didn't measure difficulty. Every Android check except one came from an emulator. The release candidate has run on one phone, a OnePlus Nord 6, where it installed as an update and kept the save. I haven't checked whether a real phone sends that duplicate pen at all, and I don't know if the 1.4× three-star time is fair to a person.
+I have the Android build running on my OnePlus Nord 6. I still need to see how the rescues feel to someone playing for the first time, and how well the game runs on a less powerful phone.
