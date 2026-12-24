@@ -1,0 +1,97 @@
+---
+title: "Firebell Bay Rescue #5: How I generate the rooms"
+date: "2026-12-24"
+series: "firebell-bay-rescue"
+part: 5
+excerpt: "Flat 1 opens into the corridor. Flat 2 opens into the lobby. So why did my level generator put a door between the two flats as well?"
+image: "/images/firebell-bay-rescue/floor-plan/cover.jpg"
+imageAlt: "An illustration of a blue floor plan turning into a cutaway building, with a firefighter shining a torch at a blue door."
+---
+
+The door on my left is jammed. I can kick it down to get to the corridor, or I can just walk through my neighbour's flat.
+
+<Figure src="/images/firebell-bay-rescue/floor-plan/flat-1.webp" alt="A firefighter in a bedroom faces a door with an Open prompt. A second door to the left has boards across it." caption="Keep an eye on the bed on the right. You'll see it again." />
+
+Now if I lived in Flat 2, I'd have a few questions about this arrangement.
+
+## Where do I start?
+
+Here's how I got this exact building back.
+
+```csharp
+var level = LevelGenerator.Generate(seed: 1, difficulty: 6);
+```
+
+The seed lets me repeat the layout. The difficulty decides the shape of the corridor. It can be straight, a T or a ring.
+
+I got a T here. I put the lobby at the front and slice the remaining strips along their longer side.
+
+Take the 12 cells to the left of the lobby. At this difficulty I pick a width between four and seven, leaving at least four cells for the next room. I got a six. Which conveniently left me another six.
+
+At nine cells deep I can split a strip again and put one room behind another. These are only eight deep.
+
+<fieldset className="figure-steps">
+  <legend className="sr-only">How the generator builds this floor plan</legend>
+  <label><input className="sr-only" type="radio" name="plan" defaultChecked />Hall</label>
+  <Figure src="/images/firebell-bay-rescue/floor-plan/hall.png" alt="A blue T-shaped corridor crosses a 38 by 19 grid. A lobby connects it to the entrance at the bottom." caption="I drew this from the generator's output. The corridor is three cells wide. You enter at the arrow." />
+  <label><input className="sr-only" type="radio" name="plan" />Rooms</label>
+  <Figure src="/images/firebell-bay-rescue/floor-plan/rooms.png" alt="Thirteen numbered rooms fill the strips above and below the corridor. Rooms 1 and 2 share a wall to the left of the lobby." caption="All 13 rooms touch the lobby or a corridor. Flats 1 and 2 are at the bottom left." />
+  <label><input className="sr-only" type="radio" name="plan" />Doors</label>
+  <Figure src="/images/firebell-bay-rescue/floor-plan/doors.png" alt="Thirteen blue doorways each connect one room to the corridor or the lobby." caption="One blue door per room. Getting from Flat 1 to Flat 2 still involves a walk down the corridor." />
+  <label><input className="sr-only" type="radio" name="plan" />Shortcuts</label>
+  <Figure src="/images/firebell-bay-rescue/floor-plan/loops.png" alt="Two extra doors circled in orange join rooms 1 and 2 at the bottom left, and 8 and 9 at the top." caption="I've circled both shortcuts. The one between 1 and 2 is the door in the screenshot." />
+</fieldset>
+
+## How do I decide where a door can go?
+
+I borrowed one idea from [Wave Function Collapse](https://github.com/mxgmn/WaveFunctionCollapse). Say I pick a tile with a corridor going off to the right. That rules out tiles that would block it, which can in turn limit the choices a few tiles down.
+
+Try it once. Here you can only go right or down. I've highlighted one of the squares with the fewest options. Pick the bend and keep an eye on the top row.
+
+<CorridorDemo />
+
+Say I turn down at the very first square. How do I get back up to the top row? I can't. So the remaining four squares have to be walls.
+
+Picking that one bend is the **collapse**. Ruling out tiles in the other squares is how that choice **propagates**.
+
+In Firebell Bay I use a simpler rule. I've already divided up the floor, so I just need to check which neighbours share enough wall for a door.
+
+A door takes up two cells. I leave at least one cell of wall on either side. So I need four cells to fit one door. The eight-cell wall between the two flats gives me five possible positions.
+
+I do a breadth-first search starting from the lobby and corridors. I visit the rooms touching them first, then their neighbours and so on. I add one door per newly reached room. If I miss a room, I discard the layout.
+
+## So why add another door?
+
+The person I'm looking for could be just across the wall and I'd have to go all the way around through the lobby.
+
+So I check the unused walls and prioritise neighbours with the longest detours through the existing connections. At difficulty 6 I can add up to two shortcuts.
+
+<Figure src="/images/firebell-bay-rescue/floor-plan/shortcut.png" alt="Detail of Flat 1, Flat 2 and the lobby. A dashed route leads through the jammed door into the corridor. A solid blue route goes straight through Flat 2 to the lobby." caption="I can get to the lobby either way. If I take the blue route, I can shut both doors behind me." />
+
+<Figure src="/images/firebell-bay-rescue/floor-plan/flat-2.webp" alt="The firefighter is now in Flat 2 beside a sofa. The bed in Flat 1 is visible across the shared wall and another door leads into the lobby." caption="There's the bed again. These are two views I set up in Unity on either side of the same door." />
+
+The funny thing is, when I added this door I hadn't even decided which ones to jam.
+
+## Did the shortcut actually save me any time?
+
+I assign room types, add windows along the outer walls and decide which doors to jam. Then I place the people, smoke sources and vents and let the air circulate for 90 simulated seconds.
+
+<fieldset className="figure-steps">
+  <legend className="sr-only">Window test in Flat 4</legend>
+  <label><input className="sr-only" type="radio" name="air" defaultChecked />Window shut</label>
+  <Figure src="/images/firebell-bay-rescue/floor-plan/flat-4-smoke.webp" alt="Green smoke surrounds the firefighter in Flat 4. The window facing the engine is intact and the air indicator reads Toxic." caption="Flat 4 in the same building. For this test I set the air in the room to toxic and opened the door to the corridor." />
+  <label><input className="sr-only" type="radio" name="air" />Window broken</label>
+  <Figure src="/images/firebell-bay-rescue/floor-plan/flat-4-window.webp" alt="A broken window faces the fire engine. The green haze has cleared and the air indicator reads Clear." caption="I broke the window, waited outside for 60 simulated seconds and came back in to check the air." />
+</fieldset>
+
+Finally, [two bots try the rescue](/blog/firebell-bay-rescue-02) to check the difficulty. Both got all four people out. The careful one took 81.5 seconds. The other one took 155.6.
+
+Then I removed the door between the flats and ran the simulation again with the same starting air.
+
+81.5 and 155.6 seconds.
+
+Which makes sense. There was nobody to rescue in either flat.
+
+So I moved one person from Flat 7 to Flat 1 and tried both versions again. This time the careful bot took 84.1 seconds without the shortcut and 76.1 with it.
+
+Eight seconds saved by walking through my neighbour's flat.
